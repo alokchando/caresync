@@ -38,7 +38,7 @@ Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is
 src/
   app/
     layout.tsx          Root layout: fonts, ThemeProvider, SessionProvider, Navbar, Footer, Toaster
-    page.tsx            Home page with API health check and toast demo
+    page.tsx            Home page: animated hero with specialty/city search + care highlights
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
     login/page.tsx      Log in (email + password, Google OAuth)
@@ -66,6 +66,9 @@ src/
     dashboard/
       dashboard-home.tsx  Role-specific welcome panel
       dashboard-redirect.tsx  Client redirect for the shared /dashboard route
+    home/
+      home-hero.tsx     Framer Motion hero: entrance stagger, preview card, popular searches
+      specialty-search-form.tsx  Specialty + city search bar (GET fallback, routes to /specialists)
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -83,6 +86,7 @@ src/
     auth-validation.ts  Form validators (email, name, password, avatar URL)
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
+    specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
 ```
@@ -136,6 +140,15 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
 Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, `/auth/callback`, `/dashboard`, and `/dashboard/*` are implemented.
+
+## Home hero
+
+`src/app/page.tsx` is a server component that renders `<HomeHero />` (a client component in `src/components/home/home-hero.tsx`) followed by a short "Why CareSync" highlights section. The hero uses **Framer Motion** for a staggered entrance (fade + rise), gently looping decorative background blobs and floating pills, and a static preview card whose CTA links to `/specialists?q=Cardiology&city=Dhaka`.
+
+- **Search bar:** `SpecialtySearchForm` renders a labeled specialty input (`name="q"`), city input (`name="city"`), and Search button, with `<datalist>` suggestions from `src/lib/specialists.ts` (10 specialties, 8 Bangladeshi cities). Submitting pushes `buildSpecialistsHref({ specialty, city })` through the Next router. The URL always includes both params, trimmed and URL-encoded — an empty submit goes to `/specialists?q=&city=`. The `<form>` keeps `action="/specialists" method="get"`, so it still works without JavaScript.
+- **Popular searches:** three chips route to `/specialists?q=…&city=…` using the same helper.
+- **Reduced motion:** `useReducedMotion()` + `<MotionConfig reducedMotion="user">` skip looping animations and shorten the entrance transition to zero. The initial (hidden) state is identical on the server and client so hydration stays clean; only the transition timing changes.
+- `/specialists` itself is built separately; until then the search routes update the URL and the dev server returns the 404 page.
 
 ## Authentication
 

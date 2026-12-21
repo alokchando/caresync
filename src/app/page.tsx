@@ -1,179 +1,138 @@
-"use client";
-
-import { useState } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import {
-  CheckIcon,
-  Loader2Icon,
-  PaletteIcon,
-  ServerIcon,
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  HeartPulseIcon,
   ShieldCheckIcon,
-  SparklesIcon,
+  StethoscopeIcon,
+  type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 
+import { HomeHero } from "@/components/home/home-hero";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 
-type HealthResponse = {
-  status?: string;
+export const metadata: Metadata = {
+  title: "Find a specialist and book care",
+  description:
+    "Search trusted specialists and clinics by specialty and city, book appointments, and manage your care in one secure place.",
 };
 
-const FOUNDATION = [
-  "Next.js App Router with TypeScript",
-  "Tailwind CSS v4",
-  "shadcn/ui components with Lucide icons",
-  "Sonner toasts wired to the active theme",
-  "Persisted light, dark, and system themes",
+type Highlight = {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  iconClassName: string;
+};
+
+const HIGHLIGHTS: Highlight[] = [
+  {
+    icon: StethoscopeIcon,
+    title: "Search by specialty and city",
+    description:
+      "Find cardiologists, dermatologists, pediatricians, and more in the city where you need care.",
+    iconClassName:
+      "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  },
+  {
+    icon: CalendarCheckIcon,
+    title: "Book a time that fits",
+    description:
+      "See available slots and reserve a visit in a few taps, then keep every upcoming appointment in one place.",
+    iconClassName:
+      "bg-teal-500/10 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300",
+  },
+  {
+    icon: ShieldCheckIcon,
+    title: "Built for every care role",
+    description:
+      "Patients book and track visits, operators coordinate schedules, and admins keep the clinic running smoothly.",
+    iconClassName: "bg-primary/10 text-primary",
+  },
 ];
 
 export default function Home() {
-  const [isChecking, setIsChecking] = useState(false);
-
-  async function handleHealthCheck() {
-    setIsChecking(true);
-    try {
-      const data = await apiClient.get<HealthResponse>("/api/health");
-      toast.success("API connection healthy", {
-        description: `The CareSync API responded with status "${data?.status ?? "ok"}".`,
-      });
-    } catch (error) {
-      const description =
-        error instanceof ApiError
-          ? error.message
-          : "An unexpected error occurred while contacting the API.";
-      toast.error("API connection failed", { description });
-    } finally {
-      setIsChecking(false);
-    }
-  }
-
-  function handleToastDemo() {
-    toast.info("Sonner is ready", {
-      description:
-        "Use toast.success(), toast.error(), and toast.info() instead of browser dialogs.",
-    });
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-6 py-16">
-      <section className="max-w-2xl space-y-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground">
-          <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-          Patient, operator, and admin workspaces
-        </span>
-        <div className="space-y-4">
-          <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Care, coordinated from one place.
-          </h1>
-          <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-            CareSync helps patients book appointments, operators manage
-            schedules, and administrators keep the clinic running smoothly.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg" onClick={handleHealthCheck} disabled={isChecking}>
-            {isChecking ? (
-              <Loader2Icon aria-hidden="true" className="animate-spin" />
-            ) : (
-              <ServerIcon aria-hidden="true" />
-            )}
-            {isChecking ? "Checking API…" : "Check API connection"}
-          </Button>
-          <Button size="lg" variant="outline" onClick={handleToastDemo}>
-            <SparklesIcon aria-hidden="true" />
-            Show a toast
-          </Button>
-        </div>
-      </section>
+    <>
+      <HomeHero />
 
       <section
-        aria-label="Project foundation"
-        className="grid gap-4 md:grid-cols-3"
+        aria-labelledby="home-highlights-title"
+        className="border-t border-border/60 bg-muted/20"
       >
-        <Card>
-          <CardHeader>
-            <span className="mb-1 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <CheckIcon aria-hidden="true" className="size-4.5" />
-            </span>
-            <CardTitle>Foundation ready</CardTitle>
-            <CardDescription>
-              Everything you need to start building CareSync features.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2 text-sm">
-              {FOUNDATION.map((item) => (
-                <li key={item} className="flex items-start gap-2">
-                  <CheckIcon
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+              Why CareSync
+            </p>
+            <h2
+              id="home-highlights-title"
+              className="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
+            >
+              One place for every step of your care
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              From your first search to follow-up visits, CareSync keeps
+              patients, operators, and clinic teams in sync.
+            </p>
+          </div>
+
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">
+            {HIGHLIGHTS.map(
+              ({ icon: Icon, title, description, iconClassName }) => (
+                <li
+                  key={title}
+                  className="rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs"
+                >
+                  <span
                     aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                  />
-                  <span>{item}</span>
+                    className={cn(
+                      "flex size-10 items-center justify-center rounded-xl",
+                      iconClassName,
+                    )}
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <h3 className="mt-4 text-base font-semibold tracking-tight">
+                    {title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {description}
+                  </p>
                 </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+              ),
+            )}
+          </ul>
 
-        <Card>
-          <CardHeader>
-            <span className="mb-1 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <PaletteIcon aria-hidden="true" className="size-4.5" />
-            </span>
-            <CardTitle>Theme that sticks</CardTitle>
-            <CardDescription>
-              Light, dark, or match the system — saved between visits.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              Open the toggle in the header to switch appearances. Your choice
-              is stored in localStorage and applied before the page paints, so
-              there is no flash of the wrong theme.
-            </p>
-            <p>
-              Toasts, cards, and menus all follow the active theme
-              automatically.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <span className="mb-1 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <ServerIcon aria-hidden="true" className="size-4.5" />
-            </span>
-            <CardTitle>API client ready</CardTitle>
-            <CardDescription>
-              Cookie-based auth works across the client and Express API.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              Every request made with{" "}
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
-                apiClient
-              </code>{" "}
-              sends the Better Auth session cookie by default.
-            </p>
-            <div className="rounded-lg border border-border bg-muted/50 p-3">
-              <p className="text-xs font-medium text-foreground">
-                Configured API base URL
-              </p>
-              <p className="mt-1 font-mono text-xs break-all text-muted-foreground">
-                {API_BASE_URL}
-              </p>
+          <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-start gap-3">
+              <HeartPulseIcon
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+              />
+              <div>
+                <p className="text-sm font-semibold">Ready to find care?</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Search by specialty and city, or create an account to manage
+                  your visits.
+                </p>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild className="h-10 px-4">
+                <Link href="/specialists">
+                  Find a specialist
+                  <ArrowRightIcon aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="h-10 px-4">
+                <Link href="/register">Create an account</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
       </section>
-    </div>
+    </>
   );
 }
