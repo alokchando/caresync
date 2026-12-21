@@ -14,12 +14,13 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ### Environment variables
 
-| Variable               | Description                                              | Example                 |
-| ---------------------- | -------------------------------------------------------- | ----------------------- |
-| `NEXT_PUBLIC_API_URL`  | Base URL of the CareSync Express API (no trailing slash) | `http://localhost:5000` |
-| `NEXT_PUBLIC_APP_URL`  | Public URL of this client app                            | `http://localhost:3000` |
+| Variable              | Description                                                                                                                                           | Example                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the CareSync Express API (no trailing slash). Used by the browser for auth actions (`/api/auth/*`) and `apiClient`.                        | `http://localhost:5000` |
+| `API_URL`             | Server-side base URL of the Express API. `/api/auth/session` calls `${API_URL}/api/auth/get-session` to hydrate sessions. Falls back to `NEXT_PUBLIC_API_URL` when omitted. | `http://localhost:5000` |
+| `NEXT_PUBLIC_APP_URL` | Public URL of this client app                                                                                                                         | `http://localhost:3000` |
 
-Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them.
+Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them. `API_URL` stays on the Next.js server.
 
 ## Scripts
 
@@ -36,25 +37,37 @@ Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is
 ```
 src/
   app/
-    layout.tsx          Root layout: fonts, ThemeProvider, Navbar, Footer, Toaster
-    page.tsx            Starter page verifying the stack
+    layout.tsx          Root layout: fonts, ThemeProvider, SessionProvider, Navbar, Footer, Toaster
+    page.tsx            Home page with API health check and toast demo
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
     login/page.tsx      Log in (email + password, Google OAuth)
     register/page.tsx   Create account (patient or operator, Google OAuth)
     auth/callback/page.tsx  Google OAuth landing point, redirects by role
+    api/auth/session/route.ts  Same-origin session hydration endpoint
+    dashboard/page.tsx  Sends signed-in visitors to their role dashboard
+    dashboard/patient/page.tsx   Patient dashboard (role: user)
+    dashboard/operator/page.tsx  Operator dashboard (role: operator)
+    dashboard/admin/page.tsx     Admin dashboard (role: admin)
   components/
     auth/
       auth-shell.tsx    Split layout: emerald intro panel + form column
       auth-card.tsx     Card surface for auth panels
+      session-provider.tsx  Hydrates the session once and shares it app-wide
+      auth-guard.tsx    Redirects signed-out visitors to /login?next=...
+      role-guard.tsx    Keeps each role on its own dashboard
+      guard-status-card.tsx  Shared loading / error / redirect / restricted card
       auth-page-gate.tsx  Session check + already-signed-in redirect
       login-form.tsx    Login form, validation, OAuth error handling
       register-form.tsx Registration form, role picker, avatar preview
       google-auth-button.tsx  Google OAuth button with loading state
       password-input.tsx  Password field with show/hide toggle
       oauth-callback.tsx  Callback status card, failure fallback
+    dashboard/
+      dashboard-home.tsx  Role-specific welcome panel
+      dashboard-redirect.tsx  Client redirect for the shared /dashboard route
     layout/
-      navbar.tsx        Sticky navbar: nav links, auth actions, theme toggle
+      navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
       user-menu.tsx     Avatar + role badge + account dropdown (logged in)
       role-badge.tsx    Role-styled badge (Admin / Operator / Patient)
@@ -65,10 +78,12 @@ src/
     ui/                 shadcn/ui components (button, card, sheet, sonner, …)
   lib/
     api-client.ts       Fetch wrapper with credentials + typed helpers
-    auth-client.ts      Better Auth browser client + useAuth() hook
+    auth-client.ts      Better Auth browser client + useAuth() wrapper
+    auth-shared.ts      Directive-free auth types and pure helpers
     auth-validation.ts  Form validators (email, name, password, avatar URL)
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
+    server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
 ```
 
@@ -114,27 +129,27 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 `Navbar` and `Footer` render on every route from the root layout.
 
 - **Logged out:** the navbar shows Login and Register buttons alongside the theme toggle.
-- **Logged in:** the session comes from Better Auth (`authClient.useSession()`, wrapped by `useAuth()`). The navbar shows the user's avatar (or initials), name, role badge (`admin` → Admin, `operator` → Operator, `user` → Patient), and a dropdown with Dashboard, Appointments, Profile, and Logout.
+- **Logged in:** the session comes from `SessionProvider` (hydrated from the same-origin `/api/auth/session` endpoint and wrapped by `useAuth()`). The navbar shows the user's avatar (or initials), name, role badge (`admin` → Admin, `operator` → Operator, `user` → Patient), and a dropdown with Dashboard, Appointments, Profile, and Logout.
 - **Dashboard link:** resolved by role — `/dashboard/admin`, `/dashboard/operator`, or `/dashboard/patient`.
-- **Logout:** calls `authClient.signOut()`, shows a Sonner toast, and returns to `/`. Failures also surface as Sonner error toasts — no browser dialogs.
+- **Logout:** calls `authClient.signOut()`, then returns to `/` and clears the client session there (on `/` it clears immediately; from another page it clears once the navigation to `/` commits, so `AuthGuard` can't race a sign-out into a `/login?next=...` redirect). Shows a "Signed out" Sonner toast and refreshes the router. Failures also surface as Sonner error toasts — no browser dialogs.
 - **Mobile:** below the `xl` breakpoint, the links and account actions move into a right-side shadcn Sheet.
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
-Session detection calls `GET {NEXT_PUBLIC_API_URL}/api/auth/get-session` with credentials. If the API is unreachable, visitors are treated as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/dashboard/*`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, and `/auth/callback` are implemented.
+Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, `/auth/callback`, `/dashboard`, and `/dashboard/*` are implemented.
 
 ## Authentication
 
-Better Auth is used through `authClient` in `src/lib/auth-client.ts` (`baseURL` = `NEXT_PUBLIC_API_URL`, `credentials: "include"`). `useAuth()` wraps `useSession()` and returns `{ user, isPending }`, with `role` normalized to `admin | operator | user` (anything unknown falls back to `user`).
+Better Auth is used through `authClient` in `src/lib/auth-client.ts` for auth actions (`signIn`, `signUp`, `signOut`) with `baseURL` = `NEXT_PUBLIC_API_URL` and `credentials: "include"`. `useAuth()` wraps `SessionProvider` and returns `{ user, session, status, isPending, error, refresh, refetch, seedUser, clearSession }`, with `role` normalized to `admin | operator | user` (anything unknown falls back to `user`). Pure types and helpers (`sanitizeNextPath`, `resolvePostAuthRedirect`, `getDashboardHref`, `buildLoginHref`, …) live in `src/lib/auth-shared.ts` and are re-exported from `auth-client.ts`.
 
 ### Pages and flows
 
 | Route             | What it does                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/login`          | Email + password, **Continue with Google**, link to `/register`. Empty-field and email-format errors are shown inline and focus moves to the first invalid field. The password field only requires a value (not the registration composition rule), so the seeded `admin@gmail.com` / `12345678` account can sign in. Landing on `/login` with `?error=...` shows a mapped Sonner toast plus inline alert and strips the params from the address bar. |
-| `/register`       | Full name, email, password, role picker, optional avatar URL, **Sign up with Google**, link to `/login`. Password rules (at least 6 characters, one uppercase, one lowercase) are enforced client-side and shown as a live checklist. Role is limited to **Patient** (`user`, default) and **Operator** (`operator`) — the UI never sends `admin`. The avatar URL is sent as Better Auth's built-in `image` field and omitted when blank; a preview falls back to name initials. |
-| `/auth/callback`  | Landing point after Google OAuth (`callbackURL`). Waits for the client session, then redirects to `/dashboard/admin`, `/dashboard/operator`, or `/dashboard/patient` based on `user.role`. If no session appears (or after a 10 s timeout), a friendly card links back to `/login`.                                                                                                    |
+| `/login`          | Email + password, **Continue with Google**, link to `/register`. Empty-field and email-format errors are shown inline and focus moves to the first invalid field. The password field only requires a value (not the registration composition rule), so the seeded `admin@gmail.com` / `12345678` account can sign in. A safe `?next=` path is preserved through the login ↔ register link and Google OAuth, and successful login goes there when it is allowed for the user's role. Landing on `/login` with `?error=...` shows a mapped Sonner toast plus inline alert and strips the params from the address bar. |
+| `/register`       | Full name, email, password, role picker, optional avatar URL, **Sign up with Google**, link to `/login`. Password rules (at least 6 characters, one uppercase, one lowercase) are enforced client-side and shown as a live checklist. Role is limited to **Patient** (`user`, default) and **Operator** (`operator`) — the UI never sends `admin`. The avatar URL is sent as Better Auth's built-in `image` field and omitted when blank; a preview falls back to name initials. A safe `?next=` is preserved across the link to `/login`, Google sign-up, and successful registration. If the server doesn't return a session token (email verification required), the visitor is sent to `/login` with `next` preserved. |
+| `/auth/callback`  | Landing point after Google OAuth (`callbackURL`). Waits for the hydrated session, then redirects to the role dashboard — or to a safe `?next=` path when it is allowed for `user.role` (a `next` pointing at another role's dashboard falls back to the user's own dashboard). If no session appears, the callback is unauthenticated, or a 10 s timeout elapses, a friendly card links back to `/login` with `next` preserved. When the session endpoint is unavailable, a retry card is shown instead. |
 
-Both `/login` and `/register` are wrapped in `AuthPageGate`: while the session check is pending a small status card is shown instead of the form, and visitors who are already signed in are sent to their role dashboard. Successful login and registration show a Sonner toast and `router.replace()` to the role dashboard. `src/lib/auth-validation.ts` holds the validators; emails are trimmed and lowercased before they are sent. `src/lib/auth-errors.ts` maps Better Auth error codes, 429/5xx responses, network failures, and OAuth callback error codes to fixed, human-readable copy — raw server messages and `error_description` query text are never rendered.
+Both `/login` and `/register` are wrapped in `AuthPageGate` inside a `<Suspense>` boundary (the gate reads `?next=` with `useSearchParams()`): while the session check is pending a small status card is shown instead of the form; visitors who are already signed in are sent to `resolvePostAuthRedirect(user.role, next)` — their own dashboard, or a safe `?next=` path allowed for their role. If the session endpoint is unavailable, the form still renders so nobody is locked out. Successful login and registration call `seedUser()` so the guarded destination renders immediately, show a Sonner toast, and `router.replace()` to the resolved destination. `src/lib/auth-validation.ts` holds the validators; emails are trimmed and lowercased before they are sent. `src/lib/auth-errors.ts` maps Better Auth error codes, 429/5xx responses, network failures, and OAuth callback error codes to fixed, human-readable copy — raw server messages and `error_description` query text are never rendered.
 
 ### What the server (`caresync-server`) must provide
 
@@ -143,12 +158,55 @@ The client only sends requests; these pieces belong in the Express API repositor
 - **Better Auth with the MongoDB adapter** mounted at `/api/auth/*`, plus CORS for the deployed client origin with `credentials: true`. In production the session cookie must be `SameSite=None; Secure` so it travels on cross-site requests.
 - **User `role` field:** add `role` as an additional user field (`type: "string"`, `required: false`, `defaultValue: "user"`, `input: true`). On `POST /api/auth/sign-up/email`, accept only `role: "user" | "operator"` and reject anything else (including `admin`) so nobody can self-register as an administrator. Seed the admin as `admin@gmail.com` / `12345678` with role `admin`.
 - **Password rule:** enforce at least 6 characters with one uppercase and one lowercase letter on sign-up (the client checks this first, but the server is the source of truth).
-- **Google OAuth:** configure `socialProviders.google` with `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` from the server's environment (never in `NEXT_PUBLIC_*` variables). Add the API's Google callback URL (`{API}/api/auth/callback/google`) in Google Cloud Console, and include `NEXT_PUBLIC_APP_URL` (and any preview origins) in Better Auth's `trustedOrigins`. The client sends `callbackURL: {app}/auth/callback` and `errorCallbackURL: {app}/login`; `requestSignUp: true` is sent only from `/register`.
+- **Google OAuth:** configure `socialProviders.google` with `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` from the server's environment (never in `NEXT_PUBLIC_*` variables). Add the API's Google callback URL (`{API}/api/auth/callback/google`) in Google Cloud Console, and include `NEXT_PUBLIC_APP_URL` (and any preview origins) in Better Auth's `trustedOrigins`. The client sends `callbackURL: {app}/auth/callback` (or `{app}/auth/callback?next=<encoded path>` when a safe `next` is present) and `errorCallbackURL: {app}/login` (or `{app}/login?next=<encoded path>`); `requestSignUp: true` is sent only from `/register`.
 - **Google sign-ups** get whatever default `role` the server assigns (`user` unless the server decides otherwise).
+
+## Session hydration and route guards
+
+`SessionProvider` (mounted in the root layout) hydrates the session once per page load from the same-origin `GET /api/auth/session` route and shares it through `useAuth()`. On a full page refresh of `/dashboard/*`, the guard shows a loading card until the session is restored, then renders the dashboard if the visitor is signed in — logged-in users are not bounced to `/login`.
+
+### `GET /api/auth/session`
+
+Implemented in `src/app/api/auth/session/route.ts` using `requestSession()` from `src/lib/server/session.ts`.
+
+- Forwards the incoming `Cookie` header to `GET ${API_URL}/api/auth/get-session` (8 s timeout). `API_URL` defaults to `NEXT_PUBLIC_API_URL`, then `http://localhost:5000`.
+- Always responds with `Cache-Control: no-store` and `Vary: Cookie` (`dynamic = "force-dynamic"`, `revalidate = 0`); sessions are never cached.
+- `200 { "status": "authenticated", "user": { id, name, email, image, role }, "session": { "expiresAt": "..." } }` — the payload is rebuilt from an allow-list; the raw session token and other upstream session fields are stripped.
+- `200 { "status": "unauthenticated" }` — upstream returned an empty / `null` session.
+- `503 { "status": "unavailable", "message": "We couldn't verify your session right now. Please try again." }` — upstream errored, timed out, or returned unusable data. Raw upstream errors are never exposed.
+
+The client state machine has four states: `loading`, `authenticated`, `unauthenticated`, and `error`. In-flight requests are aborted and stale responses ignored (Strict Mode safe). `seedUser()` marks a user as signed in immediately after email login/registration; `clearSession()` clears the session on sign-out.
+
+### `AuthGuard`
+
+`AuthGuard` in `src/components/auth/auth-guard.tsx` protects `/dashboard/*` and any route wrapped in it:
+
+- **loading** — shows a "Checking your session…" card; protected children are not rendered.
+- **unauthenticated** — redirects to `/login?next=<encoded current path + query + hash>` and shows a "Taking you to login…" card; protected children are never rendered.
+- **error** (session endpoint unavailable) — shows a retry card with **Try again** and **Go to login** (the login link keeps the current path in `next`). It does not bounce to `/login`, because the session could not be verified rather than being absent.
+- **authenticated** — renders the protected content.
+
+### `RoleGuard`
+
+`RoleGuard` in `src/components/auth/role-guard.tsx` takes `allowedRoles` (`admin | operator | user`), wraps itself in `AuthGuard`, and is also nested inside `AuthGuard` on the dashboard pages:
+
+- allowed role — renders the children.
+- wrong role — shows a warning status card, displays the Sonner toast "You don't have access to that page" / "Taking you to your <Role> dashboard." (deduplicated by toast id), and `router.replace()`s to `getDashboardHref(user.role)`.
+- already on the user's own dashboard while still not allowed (loop guard) — shows a static "This page isn't available for your role" card with a link back to `/` instead of redirecting to the same URL.
+
+### Dashboard routes and `?next=`
+
+`/dashboard/patient`, `/dashboard/operator`, and `/dashboard/admin` are currently role-specific welcome panels (`DashboardHome`) with no dead links — feature modules for appointments, schedules, user management, etc. are built separately. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+
+- `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
+- `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.
+- `resolvePostAuthRedirect(role, next)` uses a safe `next` unless it targets another role's dashboard, in which case it falls back to the user's own dashboard. This applies to login, registration, `AuthPageGate`, and the Google callback.
+
+> **Deployment note:** `/api/auth/session` forwards the browser's `Cookie` header to the API. Locally this works because browsers share cookies across ports on `localhost`. In production, if the client and API are on different sites, a cookie set for the API's domain is not sent to the client's `/api/auth/session` request. Either put both apps on sibling subdomains of one parent domain and scope the session cookie to that parent domain, or otherwise make sure the cookie reaches the client origin.
 
 ## Deployment
 
-The client is deployed to Vercel as its own project (`caresync-client`). `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_APP_URL` in the Vercel project's environment variables before deploying.
+The client is deployed to Vercel as its own project (`caresync-client`); the Express API is a separate Vercel project. `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL`, `API_URL`, and `NEXT_PUBLIC_APP_URL` in the Vercel project's environment variables before deploying.
 
 ## Notes for contributors
 

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
+import { AuthPageLoadingCard } from "@/components/auth/auth-page-gate";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { OAuthCallback } from "@/components/auth/oauth-callback";
 
@@ -12,7 +14,9 @@ export const metadata: Metadata = {
 export default function AuthCallbackPage() {
   return (
     <AuthShell>
-      <OAuthCallback />
+      <Suspense fallback={<AuthPageLoadingCard />}>
+        <OAuthCallback />
+      </Suspense>
     </AuthShell>
   );
 }

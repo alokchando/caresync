@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { HeartPulseIcon } from "lucide-react";
@@ -17,8 +17,32 @@ import { cn } from "@/lib/utils";
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isPending } = useAuth();
+  const { user, isPending, clearSession } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const pendingSignOutRef = useRef(false);
+
+  function announceSignOut() {
+    clearSession();
+    toast.success("Signed out", {
+      description: "You have been signed out of CareSync.",
+    });
+    router.refresh();
+  }
+
+  // After a successful sign-out, wait until the router has left the current
+  // page before clearing the client session. Clearing while still on a
+  // dashboard would race the navigation home with AuthGuard's redirect to
+  // /login?next=... .
+  useEffect(() => {
+    if (!pendingSignOutRef.current || pathname !== "/") return;
+
+    pendingSignOutRef.current = false;
+    clearSession();
+    toast.success("Signed out", {
+      description: "You have been signed out of CareSync.",
+    });
+    router.refresh();
+  }, [clearSession, pathname, router]);
 
   async function handleSignOut() {
     if (isSigningOut) return;
@@ -30,11 +54,12 @@ export function Navbar() {
         throw new Error(error.message || "Unable to sign out. Please try again.");
       }
 
-      toast.success("Signed out", {
-        description: "You have been signed out of CareSync.",
-      });
-      router.push("/");
-      router.refresh();
+      if (pathname === "/") {
+        announceSignOut();
+      } else {
+        pendingSignOutRef.current = true;
+        router.replace("/");
+      }
     } catch (error) {
       toast.error("Couldn't sign you out", {
         description:

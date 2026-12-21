@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutDashboardIcon, Loader2Icon } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/auth-card";
@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import {
   getDashboardHref,
   getInitials,
+  resolvePostAuthRedirect,
+  sanitizeNextPath,
   useAuth,
 } from "@/lib/auth-client";
 
@@ -38,25 +40,33 @@ export function AuthPageLoadingCard() {
 
 /**
  * Wraps the login/register forms:
- * - shows a small status card while the Better Auth session is checked
- * - redirects visitors who are already signed in to their role dashboard
+ * - shows a small status card while the session is being hydrated
+ * - redirects visitors who are already signed in to their destination (a safe
+ *   `?next=` path when it is allowed for their role, otherwise their role
+ *   dashboard)
  */
 export function AuthPageGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { user, isPending } = useAuth();
+  const searchParams = useSearchParams();
+  const { user, isPending, status } = useAuth();
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
 
   useEffect(() => {
-    if (!isPending && user) {
-      router.replace(getDashboardHref(user.role));
+    if (!isPending && status !== "error" && user) {
+      router.replace(resolvePostAuthRedirect(user.role, safeNext));
     }
-  }, [isPending, router, user]);
+  }, [isPending, router, safeNext, status, user]);
 
+  // While the initial hydration is pending show a loader; if the session
+  // service is unavailable, still let visitors use the login/register form.
   if (isPending) {
     return <AuthPageLoadingCard />;
   }
 
   if (user) {
     const dashboardHref = getDashboardHref(user.role);
+    const destination = resolvePostAuthRedirect(user.role, safeNext);
+    const isDashboardDestination = destination === dashboardHref;
 
     return (
       <AuthCard className="p-6 sm:p-8">
@@ -86,13 +96,14 @@ export function AuthPageGate({ children }: { children: ReactNode }) {
               aria-hidden="true"
               className="size-3.5 animate-spin"
             />
-            Taking you to your dashboard…
+            Taking you to{" "}
+            {isDashboardDestination ? "your dashboard" : "your destination"}…
           </p>
 
           <Button asChild className="h-10 w-full">
-            <Link href={dashboardHref}>
+            <Link href={destination}>
               <LayoutDashboardIcon aria-hidden="true" />
-              Go to dashboard
+              {isDashboardDestination ? "Go to dashboard" : "Continue"}
             </Link>
           </Button>
 

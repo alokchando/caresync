@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { AuthPageGate } from "@/components/auth/auth-page-gate";
+import {
+  AuthPageGate,
+  AuthPageLoadingCard,
+} from "@/components/auth/auth-page-gate";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 
@@ -13,9 +17,11 @@ export const metadata: Metadata = {
 export default function RegisterPage() {
   return (
     <AuthShell>
-      <AuthPageGate>
-        <RegisterForm />
-      </AuthPageGate>
+      <Suspense fallback={<AuthPageLoadingCard />}>
+        <AuthPageGate>
+          <RegisterForm />
+        </AuthPageGate>
+      </Suspense>
     </AuthShell>
   );
 }

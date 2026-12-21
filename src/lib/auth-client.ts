@@ -3,14 +3,17 @@
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
+import { useSession } from "@/components/auth/session-provider";
 import { API_BASE_URL } from "@/lib/api-client";
 
 /**
- * Better Auth browser client. Session requests go to the Express API
- * (`/api/auth/*`) with the session cookie attached.
+ * Better Auth browser client. Auth actions (`signIn`, `signUp`, `signOut`)
+ * go directly to the Express API (`/api/auth/*`) with the session cookie
+ * attached. Read-only session hydration for the UI goes through the
+ * same-origin `/api/auth/session` route via `SessionProvider` / `useAuth()`.
  *
  * `inferAdditionalFields` mirrors the server's custom `role` user field so
- * `signUp.email`, `setUser`-style helpers, and `useSession()` are typed.
+ * `signUp.email` and related helpers are typed.
  */
 export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
@@ -31,72 +34,46 @@ export const authClient = createAuthClient({
   ],
 });
 
-export type UserRole = "admin" | "operator" | "user";
-
-export type SessionUser = {
-  id: string;
-  name: string;
-  email: string;
-  image: string | null;
-  role: UserRole;
-};
-
-const ROLE_LABELS: Record<UserRole, string> = {
-  admin: "Admin",
-  operator: "Operator",
-  user: "Patient",
-};
-
-const DASHBOARD_HREFS: Record<UserRole, string> = {
-  admin: "/dashboard/admin",
-  operator: "/dashboard/operator",
-  user: "/dashboard/patient",
-};
-
-export function normalizeRole(role: unknown): UserRole {
-  return role === "admin" || role === "operator" ? role : "user";
-}
-
-export function getRoleLabel(role: UserRole): string {
-  return ROLE_LABELS[role];
-}
-
-export function getDashboardHref(role: UserRole): string {
-  return DASHBOARD_HREFS[role];
-}
-
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "CS";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-type RawSessionUser = {
-  id?: string;
-  name?: string;
-  email?: string;
-  image?: string | null;
-  role?: unknown;
-};
+export {
+  buildLoginHref,
+  buildRegisterHref,
+  DASHBOARD_HREFS,
+  getDashboardHref,
+  getDashboardRoleForPath,
+  getInitials,
+  getRoleLabel,
+  normalizeRole,
+  normalizeSessionUser,
+  resolvePostAuthRedirect,
+  ROLE_LABELS,
+  sanitizeNextPath,
+  SESSION_UNAVAILABLE_MESSAGE,
+  USER_ROLES,
+  type SessionInfo,
+  type SessionPayload,
+  type SessionResponseBody,
+  type SessionUser,
+  type UserRole,
+} from "@/lib/auth-shared";
 
 /**
- * Reads the current Better Auth session and normalizes the user shape,
- * including the custom `role` field (`admin | operator | user`).
+ * Reads the hydrated session from `SessionProvider`.
+ *
+ * Keeps the original `{ user, isPending, error, refetch }` shape and adds
+ * `status`, `session`, `refresh`, `seedUser`, and `clearSession`.
  */
 export function useAuth() {
-  const { data, isPending, error, refetch } = authClient.useSession();
-  const rawUser = data?.user as RawSessionUser | undefined;
+  const session = useSession();
 
-  const user: SessionUser | null = rawUser
-    ? {
-        id: rawUser.id ?? "",
-        name: rawUser.name?.trim() || "CareSync member",
-        email: rawUser.email ?? "",
-        image: rawUser.image ?? null,
-        role: normalizeRole(rawUser.role),
-      }
-    : null;
-
-  return { user, isPending, error, refetch };
+  return {
+    user: session.user,
+    session: session.session,
+    status: session.status,
+    isPending: session.isPending,
+    error: session.error,
+    refresh: session.refresh,
+    refetch: session.refresh,
+    seedUser: session.seedUser,
+    clearSession: session.clearSession,
+  };
 }

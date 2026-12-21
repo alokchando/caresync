@@ -2,38 +2,51 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CircleAlertIcon, Loader2Icon, LogInIcon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CircleAlertIcon, Loader2Icon, LogInIcon, RefreshCwIcon } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
-import { getDashboardHref, useAuth } from "@/lib/auth-client";
+import {
+  buildLoginHref,
+  resolvePostAuthRedirect,
+  sanitizeNextPath,
+  SESSION_UNAVAILABLE_MESSAGE,
+  useAuth,
+} from "@/lib/auth-client";
 
 const SESSION_TIMEOUT_MS = 10_000;
 
 /**
  * Landing point after Google OAuth. Better Auth has already created the
- * session cookie; this page waits for the client session and sends the user
- * to the dashboard that matches their role.
+ * session cookie; this page waits for the hydrated session and sends the user
+ * to their intended destination (a safe `?next=` path) or to the dashboard
+ * that matches their role.
  */
 export function OAuthCallback() {
   const router = useRouter();
-  const { user, isPending } = useAuth();
+  const searchParams = useSearchParams();
+  const { user, status, refresh } = useAuth();
   const [timedOut, setTimedOut] = useState(false);
 
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const loginHref = buildLoginHref(safeNext);
+
   useEffect(() => {
-    if (!isPending && user) {
-      router.replace(getDashboardHref(user.role));
+    if (status === "authenticated" && user) {
+      router.replace(resolvePostAuthRedirect(user.role, safeNext));
       router.refresh();
     }
-  }, [isPending, router, user]);
+  }, [router, safeNext, status, user]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setTimedOut(true), SESSION_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const hasFailed = timedOut || (!isPending && !user);
+  const hasFailed =
+    !user && (timedOut || status === "unauthenticated" || status === "error");
+  const sessionUnavailable = status === "error";
 
   if (hasFailed) {
     return (
@@ -44,15 +57,32 @@ export function OAuthCallback() {
           </span>
           <div className="space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight">
-              We couldn&apos;t finish signing you in
+              {sessionUnavailable
+                ? "We couldn't confirm your sign-in"
+                : "We couldn't finish signing you in"}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Your Google sign-in may have expired, or the session cookie
-              couldn&apos;t be set. Go back to login and try again.
+              {sessionUnavailable
+                ? SESSION_UNAVAILABLE_MESSAGE
+                : "Your Google sign-in may have expired, or the session cookie couldn't be set. Go back to login and try again."}
             </p>
           </div>
-          <Button asChild className="h-10 w-full">
-            <Link href="/login">
+          {sessionUnavailable ? (
+            <Button
+              type="button"
+              className="h-10 w-full"
+              onClick={() => void refresh()}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              Try again
+            </Button>
+          ) : null}
+          <Button
+            asChild
+            variant={sessionUnavailable ? "outline" : "default"}
+            className="h-10 w-full"
+          >
+            <Link href={loginHref}>
               <LogInIcon aria-hidden="true" />
               Back to login
             </Link>

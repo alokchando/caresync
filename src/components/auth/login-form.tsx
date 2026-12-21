@@ -19,8 +19,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   authClient,
-  getDashboardHref,
+  buildRegisterHref,
   normalizeRole,
+  resolvePostAuthRedirect,
+  sanitizeNextPath,
+  useAuth,
 } from "@/lib/auth-client";
 import {
   getAuthErrorMessage,
@@ -42,6 +45,9 @@ const FIELD_IDS: Record<LoginField, string> = {
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { seedUser } = useAuth();
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const registerHref = buildRegisterHref(safeNext);
   const oauthErrorCode = searchParams.get("error");
   const oauthErrorMessage = oauthErrorCode
     ? getOAuthCallbackErrorMessage(oauthErrorCode)
@@ -130,10 +136,18 @@ export function LoginForm() {
       }
 
       const role = normalizeRole(data?.user?.role);
+      // Seed the session provider so the guarded destination renders right
+      // away (and can't mistake the fresh login for a signed-out visitor).
+      seedUser(
+        data?.user ?? {
+          email: normalizeEmail(values.email),
+          role,
+        },
+      );
       toast.success("Welcome back", {
         description: "You're signed in. Opening your dashboard…",
       });
-      router.replace(getDashboardHref(role));
+      router.replace(resolvePostAuthRedirect(role, safeNext));
       router.refresh();
     } catch (error) {
       const message = getAuthErrorMessage(
@@ -163,6 +177,7 @@ export function LoginForm() {
 
       <GoogleAuthButton
         mode="login"
+        nextPath={safeNext}
         disabled={isSubmitting}
         onError={handleGoogleError}
         onLoadingChange={setIsGoogleLoading}
@@ -277,7 +292,7 @@ export function LoginForm() {
       <div className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted-foreground">
         New to CareSync?{" "}
         <Link
-          href="/register"
+          href={registerHref}
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Create an account

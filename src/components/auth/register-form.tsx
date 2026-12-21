@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   BriefcaseMedicalIcon,
   CheckCircle2Icon,
@@ -26,9 +26,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   authClient,
-  getDashboardHref,
+  buildLoginHref,
   getInitials,
   normalizeRole,
+  resolvePostAuthRedirect,
+  sanitizeNextPath,
+  useAuth,
 } from "@/lib/auth-client";
 import {
   getAuthErrorCode,
@@ -95,6 +98,10 @@ const INITIAL_VALUES: SignUpValues = {
 
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { seedUser } = useAuth();
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const loginHref = buildLoginHref(safeNext);
   const [values, setValues] = useState<SignUpValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<SignUpFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -193,7 +200,7 @@ export function RegisterForm() {
 
       const result = data as {
         token?: string | null;
-        user?: { role?: unknown } | null;
+        user?: { role?: unknown; [key: string]: unknown } | null;
       } | null;
       const assignedRole = normalizeRole(result?.user?.role ?? values.role);
 
@@ -203,15 +210,25 @@ export function RegisterForm() {
         toast.success("Account created", {
           description: "Log in with your new account to continue.",
         });
-        router.replace("/login");
+        router.replace(loginHref);
         router.refresh();
         return;
       }
 
+      // Seed the session provider so the guarded destination renders right
+      // away (and can't mistake the fresh sign-up for a signed-out visitor).
+      seedUser(
+        result?.user ?? {
+          name: values.name.trim(),
+          email: normalizeEmail(values.email),
+          image: trimmedAvatar || null,
+          role: assignedRole,
+        },
+      );
       toast.success("Welcome to CareSync", {
         description: "Your account is ready. Opening your dashboard…",
       });
-      router.replace(getDashboardHref(assignedRole));
+      router.replace(resolvePostAuthRedirect(assignedRole, safeNext));
       router.refresh();
     } catch (error) {
       const message = getAuthErrorMessage(
@@ -242,6 +259,7 @@ export function RegisterForm() {
 
       <GoogleAuthButton
         mode="signup"
+        nextPath={safeNext}
         disabled={isSubmitting}
         onError={handleGoogleError}
         onLoadingChange={setIsGoogleLoading}
@@ -572,7 +590,7 @@ export function RegisterForm() {
       <div className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/login"
+          href={loginHref}
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Log in

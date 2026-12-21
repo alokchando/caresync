@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 
+import { SessionProvider } from "@/components/auth/session-provider";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -43,12 +44,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
           storageKey="caresync-theme"
         >
-          <div className="flex min-h-dvh flex-col">
-            <Navbar />
-            <main className="flex flex-1 flex-col">{children}</main>
-            <Footer />
-          </div>
-          <Toaster position="top-right" richColors closeButton />
+          <SessionProvider>
+            <div className="flex min-h-dvh flex-col">
+              <Navbar />
+              <main className="flex flex-1 flex-col">{children}</main>
+              <Footer />
+            </div>
+            <Toaster position="top-right" richColors closeButton />
+          </SessionProvider>
         </ThemeProvider>
       </body>
     </html>

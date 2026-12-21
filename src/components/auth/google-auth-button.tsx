@@ -4,11 +4,17 @@ import { useState } from "react";
 import { Loader2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
+import {
+  authClient,
+  buildLoginHref,
+  sanitizeNextPath,
+} from "@/lib/auth-client";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
 
 type GoogleAuthButtonProps = {
   mode: "login" | "signup";
+  /** Sanitized same-origin path to return to after OAuth completes. */
+  nextPath?: string | null;
   disabled?: boolean;
   onError: (message: string) => void;
   onLoadingChange?: (isLoading: boolean) => void;
@@ -44,6 +50,7 @@ function GoogleIcon({ className }: { className?: string }) {
 
 export function GoogleAuthButton({
   mode,
+  nextPath = null,
   disabled = false,
   onError,
   onLoadingChange,
@@ -63,10 +70,15 @@ export function GoogleAuthButton({
 
     try {
       const origin = window.location.origin;
+      const safeNext = sanitizeNextPath(nextPath);
+      const callbackURL = safeNext
+        ? `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+        : `${origin}/auth/callback`;
+      const errorCallbackURL = `${origin}${buildLoginHref(safeNext)}`;
       const { data, error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${origin}/auth/callback`,
-        errorCallbackURL: `${origin}/login`,
+        callbackURL,
+        errorCallbackURL,
         requestSignUp: mode === "signup" ? true : undefined,
       });
 
