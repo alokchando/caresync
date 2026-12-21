@@ -1,5 +1,6 @@
 "use client";
 
+import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { API_BASE_URL } from "@/lib/api-client";
@@ -7,12 +8,27 @@ import { API_BASE_URL } from "@/lib/api-client";
 /**
  * Better Auth browser client. Session requests go to the Express API
  * (`/api/auth/*`) with the session cookie attached.
+ *
+ * `inferAdditionalFields` mirrors the server's custom `role` user field so
+ * `signUp.email`, `setUser`-style helpers, and `useSession()` are typed.
  */
 export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
   fetchOptions: {
     credentials: "include",
   },
+  plugins: [
+    inferAdditionalFields({
+      user: {
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: "user",
+          input: true,
+        },
+      },
+    }),
+  ],
 });
 
 export type UserRole = "admin" | "operator" | "user";

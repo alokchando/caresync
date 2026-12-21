@@ -40,7 +40,19 @@ src/
     page.tsx            Starter page verifying the stack
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
+    login/page.tsx      Log in (email + password, Google OAuth)
+    register/page.tsx   Create account (patient or operator, Google OAuth)
+    auth/callback/page.tsx  Google OAuth landing point, redirects by role
   components/
+    auth/
+      auth-shell.tsx    Split layout: emerald intro panel + form column
+      auth-card.tsx     Card surface for auth panels
+      auth-page-gate.tsx  Session check + already-signed-in redirect
+      login-form.tsx    Login form, validation, OAuth error handling
+      register-form.tsx Registration form, role picker, avatar preview
+      google-auth-button.tsx  Google OAuth button with loading state
+      password-input.tsx  Password field with show/hide toggle
+      oauth-callback.tsx  Callback status card, failure fallback
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, theme toggle
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -54,6 +66,8 @@ src/
   lib/
     api-client.ts       Fetch wrapper with credentials + typed helpers
     auth-client.ts      Better Auth browser client + useAuth() hook
+    auth-validation.ts  Form validators (email, name, password, avatar URL)
+    auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
     utils.ts            cn() class-name helper
 ```
@@ -106,7 +120,31 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 - **Mobile:** below the `xl` breakpoint, the links and account actions move into a right-side shadcn Sheet.
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
-Session detection calls `GET {NEXT_PUBLIC_API_URL}/api/auth/get-session` with credentials. If the API is unreachable, visitors are treated as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/login`, `/register`, `/dashboard/*`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; the pages themselves are built separately.
+Session detection calls `GET {NEXT_PUBLIC_API_URL}/api/auth/get-session` with credentials. If the API is unreachable, visitors are treated as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/dashboard/*`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, and `/auth/callback` are implemented.
+
+## Authentication
+
+Better Auth is used through `authClient` in `src/lib/auth-client.ts` (`baseURL` = `NEXT_PUBLIC_API_URL`, `credentials: "include"`). `useAuth()` wraps `useSession()` and returns `{ user, isPending }`, with `role` normalized to `admin | operator | user` (anything unknown falls back to `user`).
+
+### Pages and flows
+
+| Route             | What it does                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/login`          | Email + password, **Continue with Google**, link to `/register`. Empty-field and email-format errors are shown inline and focus moves to the first invalid field. The password field only requires a value (not the registration composition rule), so the seeded `admin@gmail.com` / `12345678` account can sign in. Landing on `/login` with `?error=...` shows a mapped Sonner toast plus inline alert and strips the params from the address bar. |
+| `/register`       | Full name, email, password, role picker, optional avatar URL, **Sign up with Google**, link to `/login`. Password rules (at least 6 characters, one uppercase, one lowercase) are enforced client-side and shown as a live checklist. Role is limited to **Patient** (`user`, default) and **Operator** (`operator`) — the UI never sends `admin`. The avatar URL is sent as Better Auth's built-in `image` field and omitted when blank; a preview falls back to name initials. |
+| `/auth/callback`  | Landing point after Google OAuth (`callbackURL`). Waits for the client session, then redirects to `/dashboard/admin`, `/dashboard/operator`, or `/dashboard/patient` based on `user.role`. If no session appears (or after a 10 s timeout), a friendly card links back to `/login`.                                                                                                    |
+
+Both `/login` and `/register` are wrapped in `AuthPageGate`: while the session check is pending a small status card is shown instead of the form, and visitors who are already signed in are sent to their role dashboard. Successful login and registration show a Sonner toast and `router.replace()` to the role dashboard. `src/lib/auth-validation.ts` holds the validators; emails are trimmed and lowercased before they are sent. `src/lib/auth-errors.ts` maps Better Auth error codes, 429/5xx responses, network failures, and OAuth callback error codes to fixed, human-readable copy — raw server messages and `error_description` query text are never rendered.
+
+### What the server (`caresync-server`) must provide
+
+The client only sends requests; these pieces belong in the Express API repository:
+
+- **Better Auth with the MongoDB adapter** mounted at `/api/auth/*`, plus CORS for the deployed client origin with `credentials: true`. In production the session cookie must be `SameSite=None; Secure` so it travels on cross-site requests.
+- **User `role` field:** add `role` as an additional user field (`type: "string"`, `required: false`, `defaultValue: "user"`, `input: true`). On `POST /api/auth/sign-up/email`, accept only `role: "user" | "operator"` and reject anything else (including `admin`) so nobody can self-register as an administrator. Seed the admin as `admin@gmail.com` / `12345678` with role `admin`.
+- **Password rule:** enforce at least 6 characters with one uppercase and one lowercase letter on sign-up (the client checks this first, but the server is the source of truth).
+- **Google OAuth:** configure `socialProviders.google` with `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` from the server's environment (never in `NEXT_PUBLIC_*` variables). Add the API's Google callback URL (`{API}/api/auth/callback/google`) in Google Cloud Console, and include `NEXT_PUBLIC_APP_URL` (and any preview origins) in Better Auth's `trustedOrigins`. The client sends `callbackURL: {app}/auth/callback` and `errorCallbackURL: {app}/login`; `requestSignUp: true` is sent only from `/register`.
+- **Google sign-ups** get whatever default `role` the server assigns (`user` unless the server decides otherwise).
 
 ## Deployment
 
