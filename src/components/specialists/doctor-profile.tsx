@@ -852,168 +852,168 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
 
           <aside className="lg:sticky lg:top-24">
             <div className="rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs sm:p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-semibold tracking-tight">
-                        Reserve a consultation
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Choose a mode and an open slot to continue.
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-lg leading-none font-semibold">
-                        ${profile.fee}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        USD
-                      </p>
-                    </div>
-                  </div>
-
-                  <fieldset className="mt-5">
-                    <legend className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                      Consultation mode
-                    </legend>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {CONSULTATION_MODES.map((option) => {
-                        const Icon = option.icon;
-                        const active = consultationMode === option.value;
-                        return (
-                          <label
-                            key={option.value}
-                            className={cn(
-                              "flex cursor-pointer flex-col gap-1.5 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring/50",
-                              active
-                                ? "border-emerald-600/50 bg-emerald-500/10 dark:border-emerald-400/40"
-                                : "border-border/70 bg-background/60 hover:bg-muted/40",
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name="consultation-mode"
-                              value={option.value}
-                              checked={active}
-                              onChange={() =>
-                                setConsultationMode(option.value)
-                              }
-                              className="sr-only"
-                            />
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1.5 text-sm font-medium",
-                                active &&
-                                  "text-emerald-800 dark:text-emerald-200",
-                              )}
-                            >
-                              <Icon
-                                aria-hidden="true"
-                                className="size-4"
-                              />
-                              {option.label}
-                            </span>
-                            <span className="text-[11px] leading-snug text-muted-foreground">
-                              {option.hint}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  <div className="mt-5 rounded-xl border border-border/70 bg-background/60 p-3.5">
-                    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                      Selected slot
-                    </p>
-                    {selectedSlot ? (
-                      <div className="mt-2 space-y-1.5 text-sm">
-                        <p className="font-semibold">
-                          {formatSlotDate(selectedSlot.date)}
-                        </p>
-                        <p className="inline-flex items-center gap-1.5 text-muted-foreground">
-                          <ClockIcon
-                            aria-hidden="true"
-                            className="size-3.5"
-                          />
-                          {formatSlotTime(selectedSlot.startTime)} –{" "}
-                          {formatSlotTime(selectedSlot.endTime)}
-                        </p>
-                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          {consultationMode === "online" ? (
-                            <VideoIcon
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0"
-                            />
-                          ) : (
-                            <MapPinIcon
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0"
-                            />
-                          )}
-                          {consultationMode === "online"
-                            ? "Secure video consultation"
-                            : selectedSlot.clinic}
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="mt-1.5 text-sm text-muted-foreground">
-                        No time selected. Pick an available slot from the
-                        schedule.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="mt-4">
-                    <Label
-                      htmlFor="visit-reason"
-                      className="text-xs text-muted-foreground"
-                    >
-                      Reason for visit (optional)
-                    </Label>
-                    <textarea
-                      id="visit-reason"
-                      value={reason}
-                      onChange={(event) => setReason(event.target.value)}
-                      maxLength={500}
-                      rows={3}
-                      placeholder="Briefly describe your symptoms or reason for the visit"
-                      className="mt-1.5 w-full resize-none rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-                    />
-                    <p className="mt-1 text-right text-[11px] text-muted-foreground">
-                      {reason.length}/500
-                    </p>
-                  </div>
-
-                  <Button
-                    type="button"
-                    onClick={() => void handleReserve()}
-                    disabled={
-                      !selectedSlot ||
-                      isReserving ||
-                      slotsState.status !== "success"
-                    }
-                    className="mt-4 h-11 w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
-                  >
-                    {isReserving ? (
-                      <Loader2Icon
-                        aria-hidden="true"
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <CalendarCheckIcon aria-hidden="true" />
-                    )}
-                    {isReserving ? "Reserving…" : "Reserve appointment"}
-                  </Button>
-
-                  <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                    <LockIcon
-                      aria-hidden="true"
-                      className="mt-0.5 size-3.5 shrink-0"
-                    />
-                    After reserving, you&apos;ll be redirected to Stripe to pay
-                    ${profile.fee} securely. The slot is held for you while you
-                    complete payment.
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight">
+                    Reserve a consultation
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Choose a mode and an open slot to continue.
                   </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-lg leading-none font-semibold">
+                    ${profile.fee}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    USD
+                  </p>
+                </div>
+              </div>
+
+              <fieldset className="mt-5">
+                <legend className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Consultation mode
+                </legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {CONSULTATION_MODES.map((option) => {
+                    const Icon = option.icon;
+                    const active = consultationMode === option.value;
+                    return (
+                      <label
+                        key={option.value}
+                        className={cn(
+                          "flex cursor-pointer flex-col gap-1.5 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring/50",
+                          active
+                            ? "border-emerald-600/50 bg-emerald-500/10 dark:border-emerald-400/40"
+                            : "border-border/70 bg-background/60 hover:bg-muted/40",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="consultation-mode"
+                          value={option.value}
+                          checked={active}
+                          onChange={() =>
+                            setConsultationMode(option.value)
+                          }
+                          className="sr-only"
+                        />
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 text-sm font-medium",
+                            active &&
+                              "text-emerald-800 dark:text-emerald-200",
+                          )}
+                        >
+                          <Icon
+                            aria-hidden="true"
+                            className="size-4"
+                          />
+                          {option.label}
+                        </span>
+                        <span className="text-[11px] leading-snug text-muted-foreground">
+                          {option.hint}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div className="mt-5 rounded-xl border border-border/70 bg-background/60 p-3.5">
+                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Selected slot
+                </p>
+                {selectedSlot ? (
+                  <div className="mt-2 space-y-1.5 text-sm">
+                    <p className="font-semibold">
+                      {formatSlotDate(selectedSlot.date)}
+                    </p>
+                    <p className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <ClockIcon
+                        aria-hidden="true"
+                        className="size-3.5"
+                      />
+                      {formatSlotTime(selectedSlot.startTime)} –{" "}
+                      {formatSlotTime(selectedSlot.endTime)}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      {consultationMode === "online" ? (
+                        <VideoIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      ) : (
+                        <MapPinIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                      )}
+                      {consultationMode === "online"
+                        ? "Secure video consultation"
+                        : selectedSlot.clinic}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    No time selected. Pick an available slot from the
+                    schedule.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4">
+                <Label
+                  htmlFor="visit-reason"
+                  className="text-xs text-muted-foreground"
+                >
+                  Reason for visit (optional)
+                </Label>
+                <textarea
+                  id="visit-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="Briefly describe your symptoms or reason for the visit"
+                  className="mt-1.5 w-full resize-none rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+                <p className="mt-1 text-right text-[11px] text-muted-foreground">
+                  {reason.length}/500
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                onClick={() => void handleReserve()}
+                disabled={
+                  !selectedSlot ||
+                  isReserving ||
+                  slotsState.status !== "success"
+                }
+                className="mt-4 h-11 w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+              >
+                {isReserving ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
+                ) : (
+                  <CalendarCheckIcon aria-hidden="true" />
+                )}
+                {isReserving ? "Reserving…" : "Reserve appointment"}
+              </Button>
+
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                <LockIcon
+                  aria-hidden="true"
+                  className="mt-0.5 size-3.5 shrink-0"
+                />
+                After reserving, you&apos;ll be redirected to Stripe to pay
+                ${profile.fee} securely. The slot is held for you while you
+                complete payment.
+              </p>
             </div>
           </aside>
         </div>
