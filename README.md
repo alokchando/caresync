@@ -42,6 +42,7 @@ src/
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
     about/page.tsx      Company vision, mission, advisory board, partners, and clinical standards
+    contact/page.tsx    Support hotlines, emergency info, contact form, and embedded office map
     ai-assistant/page.tsx  Authenticated AI symptom triage chat
     checkout/[appointmentId]/page.tsx  Authenticated Stripe Checkout redirect for an appointment
     payment/success/page.tsx  Payment confirmation landing page (Stripe success redirect)
@@ -94,6 +95,8 @@ src/
       payment-result.tsx     Success/fail/cancel result card with DB status polling
     ai/
       ai-assistant-chat.tsx  Chat-style symptom intake, triage results, doctor cards, safety disclaimer
+    contact/
+      contact-form.tsx       Validated contact form with Sonner toast feedback
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -238,6 +241,15 @@ All three are `AuthGuard`-protected and render the shared `PaymentResult` compon
 ### `/payments/*` aliases
 
 The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
+
+## Contact & support (`/contact`)
+
+`src/app/contact/page.tsx` is a public page with anchor navigation and four main sections:
+
+- **Hotlines:** three phone support cards (appointments, billing & payments, clinic/operator desk) with `tel:` links, hours, descriptions, plus an email support strip.
+- **Emergency information:** a prominent red panel explaining CareSync is not an emergency service, with `999` and `16263` call links and guidance for callers outside Bangladesh.
+- **Contact form:** `ContactForm` (`src/components/contact/contact-form.tsx`) collects name, email, subject, and message with inline validation (required fields, email format, length limits), a character counter, loading state, and Sonner success/error toasts. The API has no public contact endpoint, so submission shows a client-side acknowledgement and resets the form.
+- **Location & map:** office address, hours, and contact details beside an embedded OpenStreetMap iframe with a larger-map link.
 
 ## About (`/about`)
 
