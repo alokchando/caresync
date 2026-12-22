@@ -24,6 +24,8 @@ export type ProfileUpdateInput = {
   bio: string;
   phone: string;
   avatarUrl: string;
+  /** Operator clinic name; omitted for patient accounts. */
+  clinic?: string;
 };
 
 export type ProfileField = keyof ProfileUpdateInput;
@@ -35,6 +37,7 @@ export const PROFILE_LIMITS = {
   bioMax: 500,
   phoneMaxLength: 21,
   avatarUrlMax: 2048,
+  clinicMax: 120,
 } as const;
 
 /** Matches the server's optional phone validation rule. */
@@ -125,6 +128,13 @@ export function validateProfileAvatarUrl(value: string): string | undefined {
   return undefined;
 }
 
+export function validateProfileClinic(value: string): string | undefined {
+  if (value.trim().length > PROFILE_LIMITS.clinicMax) {
+    return `Clinic name must be ${PROFILE_LIMITS.clinicMax} characters or fewer.`;
+  }
+  return undefined;
+}
+
 export function validateProfile(values: ProfileUpdateInput): ProfileFieldErrors {
   const errors: ProfileFieldErrors = {};
 
@@ -139,6 +149,11 @@ export function validateProfile(values: ProfileUpdateInput): ProfileFieldErrors 
 
   const avatarError = validateProfileAvatarUrl(values.avatarUrl);
   if (avatarError) errors.avatarUrl = avatarError;
+
+  if (values.clinic !== undefined) {
+    const clinicError = validateProfileClinic(values.clinic);
+    if (clinicError) errors.clinic = clinicError;
+  }
 
   return errors;
 }
@@ -155,14 +170,19 @@ export async function fetchProfile(signal?: AbortSignal): Promise<ProfileUser> {
 export async function updateProfile(
   input: ProfileUpdateInput,
 ): Promise<ProfileUser> {
+  const payload: Record<string, string> = {
+    name: input.name.trim(),
+    bio: input.bio.trim(),
+    phone: input.phone.trim(),
+    avatarUrl: input.avatarUrl.trim(),
+  };
+  if (input.clinic !== undefined) {
+    payload.clinic = input.clinic.trim();
+  }
+
   const response = await apiClient.patch<{ user?: unknown }>(
     "/api/auth/profile",
-    {
-      name: input.name.trim(),
-      bio: input.bio.trim(),
-      phone: input.phone.trim(),
-      avatarUrl: input.avatarUrl.trim(),
-    },
+    payload,
   );
   return parseProfileUser(response?.user);
 }

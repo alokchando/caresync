@@ -14,6 +14,7 @@ import {
   CheckCircle2Icon,
   CircleAlertIcon,
   FileTextIcon,
+  HospitalIcon,
   LayoutDashboardIcon,
   Loader2Icon,
   MailIcon,
@@ -52,13 +53,14 @@ import {
 import { cn } from "@/lib/utils";
 
 type LoadState = "loading" | "ready" | "error";
-type TextProfileField = "name" | "bio" | "phone";
+type TextProfileField = "name" | "bio" | "phone" | "clinic";
 
 const FIELD_IDS: Record<ProfileField, string> = {
   name: "profile-name",
   bio: "profile-bio",
   phone: "profile-phone",
   avatarUrl: "profile-avatar-file",
+  clinic: "profile-clinic",
 };
 
 const EMPTY_VALUES: ProfileUpdateInput = {
@@ -69,12 +71,16 @@ const EMPTY_VALUES: ProfileUpdateInput = {
 };
 
 function profileToValues(profile: ProfileUser): ProfileUpdateInput {
-  return {
+  const values: ProfileUpdateInput = {
     name: profile.name,
     bio: profile.bio,
     phone: profile.phone,
     avatarUrl: profile.avatarUrl,
   };
+  if (profile.role === "operator" || profile.role === "admin") {
+    values.clinic = profile.clinic;
+  }
+  return values;
 }
 
 function describeLoadError(error: unknown): string {
@@ -317,7 +323,7 @@ export function ProfileEditor() {
     setErrors(nextErrors);
 
     const firstInvalidField = (
-      ["name", "phone", "bio"] as const
+      ["name", "phone", "bio", "clinic"] as const
     ).find((field) => nextErrors[field]);
 
     if (firstInvalidField) {
@@ -691,6 +697,54 @@ export function ProfileEditor() {
                   </div>
                 </div>
 
+                {displayRole === "operator" || displayRole === "admin" ? (
+                  <div className="space-y-2">
+                    <Label htmlFor={FIELD_IDS.clinic}>Clinic name</Label>
+                    <div className="relative">
+                      <HospitalIcon
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        id={FIELD_IDS.clinic}
+                        name="clinic"
+                        type="text"
+                        maxLength={PROFILE_LIMITS.clinicMax}
+                        value={values.clinic ?? ""}
+                        onChange={(event) =>
+                          handleChange("clinic", event.target.value)
+                        }
+                        onBlur={() => handleBlur("clinic")}
+                        disabled={isSaving}
+                        placeholder="CareSync Heart & Vascular Clinic"
+                        aria-invalid={errors.clinic ? true : undefined}
+                        aria-describedby={
+                          errors.clinic
+                            ? "profile-clinic-error"
+                            : "profile-clinic-hint"
+                        }
+                        className="h-10 pl-9"
+                      />
+                    </div>
+                    {errors.clinic ? (
+                      <p
+                        id="profile-clinic-error"
+                        className="text-xs text-destructive"
+                      >
+                        {errors.clinic}
+                      </p>
+                    ) : (
+                      <p
+                        id="profile-clinic-hint"
+                        className="text-xs leading-relaxed text-muted-foreground"
+                      >
+                        Shown on slots you publish. Required before creating
+                        consultation slots.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+
                 <div className="space-y-2">
                   <Label htmlFor="profile-email">Email address</Label>
                   <div className="relative">
@@ -868,7 +922,7 @@ export function ProfileEditor() {
                   <div className="space-y-2">
                     <p className="font-semibold">Your details are secure</p>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Only your name, bio, phone number, and avatar are updated
+                      Only your name, bio, phone number, avatar{displayRole === "operator" || displayRole === "admin" ? ", and clinic" : ""} are updated
                       by this form. Your email and account role stay under
                       CareSync&apos;s sign-in controls.
                     </p>

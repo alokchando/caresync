@@ -84,9 +84,10 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
     highlights: [
       {
         icon: CalendarDaysIcon,
-        title: "Schedule coordination",
+        title: "Consultation slots",
         description:
-          "Keep bookings, open slots, and provider availability aligned across every clinic.",
+          "Create, edit, and remove open slots with fees, consultation modes, and overlap protection.",
+        href: "/dashboard/operator/slots",
       },
       {
         icon: MessageCircleIcon,

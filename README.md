@@ -63,6 +63,7 @@ src/
     dashboard/patient/page.tsx   Patient dashboard: payment history + saved specialists tabs (role: user)
     dashboard/patient/appointments/page.tsx  Patient appointments list, status filters, and cancellation
     dashboard/operator/page.tsx  Operator dashboard (role: operator)
+    dashboard/operator/slots/page.tsx  Operator slot manager: create/edit/delete slots (role: operator)
     dashboard/admin/page.tsx     Admin dashboard (role: admin)
   components/
     auth/
@@ -104,6 +105,8 @@ src/
     appointments/
       appointment-status-badge.tsx  Status labels, icons, and color tones
       patient-appointments.tsx      Patient booking list, filters, pagination, cancel confirmation
+    operator/
+      operator-slots.tsx     Operator slot list, create/edit form, delete confirmation, 409 overlap toast
     profile/
       profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
@@ -127,7 +130,7 @@ src/
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
-    slots.ts            Public slot types + live availability fetcher
+    slots.ts            Slot types, query helpers, operator CRUD fetchers, and live availability
     appointments.ts     Appointment booking, listing, cancellation helpers + status types
     payments.ts         Stripe Checkout, payment outcome/status, and payment history helpers
     triage.ts           AI triage request helper and normalized response types
@@ -274,11 +277,23 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **States and errors:** loading skeletons, an error card with retry/support actions, status-specific empty states (with a reset-to-All action when filtered), and 401 handling that clears the client session and redirects to `/login?next=/dashboard/patient/appointments`.
 - **Navigation:** patient-facing Appointments links (user menu, mobile nav, footer, and the patient dashboard quick links) route to `/dashboard/patient/appointments` via `getAppointmentsHref(role)` in `src/lib/auth-shared.ts`; other roles resolve to `/appointments`.
 
+## Operator consultation slots (`/dashboard/operator/slots`)
+
+`src/app/dashboard/operator/slots/page.tsx` wraps `OperatorSlots` (`src/components/operator/operator-slots.tsx`) in `AuthGuard` + `RoleGuard` for the operator role. Operators manage their own consultation schedule through `src/lib/slots.ts`:
+
+- **Slot list and filters:** fetches `GET /api/slots?doctorId=<operator user id>` so each operator sees only their own slots. Status pills filter All / Available / Booked (`isBooked`), a sort selector switches `date_time_asc`, `date_time_desc`, and `newest`, and results paginate server-side (`page`/`limit`, 6 per page). A refresh button reloads the current view.
+- **Create and edit:** the form collects date (`YYYY-MM-DD`), start and end time (`HH:mm`), consultation fee in whole USD (0–10,000), and mode (`in-person` or `online`). Editing loads the selected slot into the form and submits the full schedule through `POST /api/slots` or `PATCH /api/slots/:id`. Client validation mirrors server rules (valid calendar date, `endTime > startTime`, whole-number fee). Booked slots are locked and cannot be edited.
+- **Overlap and conflict handling:** `409 SLOT_OVERLAP` shows a Sonner toast with the server's conflict detail (conflicting time range and date), keeps the form open for adjustment, and refreshes the list. `409 SLOT_BOOKED`, `404 SLOT_NOT_FOUND`, `400 CLINIC_REQUIRED` (with a profile link), `403 FORBIDDEN`, validation errors, network failures, and `401` session expiry (clears the session and redirects to login with `next` preserved) are handled consistently.
+- **Delete with inline confirmation:** unbooked slots can be deleted via an inline confirmation panel (focus moves to **Keep slot**, Escape dismisses it; no browser `confirm()` dialog) calling `DELETE /api/slots/:id`. Booked slots show a locked note instead of edit/delete actions.
+- **States:** loading skeletons, error retry card, empty states for no slots and filtered results, per-row busy states, and a clinic context line from the operator profile. Operator accounts can set their clinic name on `/profile`; new slots require it.
+- **Backend contract:** the Express API stores optional `fee` and `mode` fields on slots (`SlotDocument`, `SlotPublic`, create/update schemas, and seed data) while remaining compatible with older slot documents lacking them. `POST /api/slots` and `PATCH /api/slots/:id` accept any subset of `date`, `startTime`, `endTime`, `fee`, and `mode`.
+- **Navigation:** the operator dashboard's **Consultation slots** highlight card links to `/dashboard/operator/slots`.
+
 ## Profile (`/profile`)
 
 `src/app/profile/page.tsx` wraps `ProfileEditor` (`src/components/profile/profile-editor.tsx`) in `AuthGuard`. The editor loads the full user profile from `GET /api/auth/me` and saves changes with `PATCH /api/auth/profile` (`{ name, bio, phone, avatarUrl }`) through `src/lib/profile.ts`.
 
-- **Fields:** full name (required, 2–80 characters), optional phone (7–20 digits with optional `+` and separators, matching the server rule; empty clears it), optional bio (up to 500 characters with a live counter), and a read-only email field. Client-side validation mirrors the server rules and runs on blur and submit; server validation errors are surfaced inline and via Sonner.
+- **Fields:** full name (required, 2–80 characters), optional phone (7–20 digits with optional `+` and separators, matching the server rule; empty clears it), optional bio (up to 500 characters with a live counter), an optional clinic name field for operator/admin accounts (shown on published slots and required before creating slots), and a read-only email field. Client-side validation mirrors the server rules and runs on blur and submit; server validation errors are surfaced inline and via Sonner.
 - **Avatar upload:** selecting a file validates JPG/PNG/WebP/GIF up to 5 MB, previews it locally, uploads it immediately to ImgBB (`POST https://api.imgbb.com/1/upload?key=...` with the base64 image) using `src/lib/imgbb.ts`, and stores the returned hosted URL in the form. **Save changes** then persists the `avatarUrl` through the profile PATCH; **Remove** clears it. If `NEXT_PUBLIC_IMGBB_API_KEY` is missing, the upload shows a clear configuration error.
 - **Session sync:** after a save, `updateUser()` updates the shared session so the navbar and account menu reflect the new name and avatar without a refresh. `normalizeSessionUser()` prefers a non-empty `avatarUrl` over `image`, and `updateUser()` aborts any stale in-flight session hydration.
 - **States:** loading skeleton, load-error card with retry and support link, save/upload busy states, Reset changes, and inline success confirmation. An account summary aside shows name, email, role badge, and phone.
@@ -381,7 +396,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ### Dashboard routes and `?next=`
 
-`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` and `/dashboard/admin` remain role-specific welcome panels (`DashboardHome`) with no dead links — feature modules for schedules, user management, etc. are built separately. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
 
 - `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
 - `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.
