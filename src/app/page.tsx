@@ -9,6 +9,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { DepartmentGrid } from "@/components/home/department-grid";
+import { FeaturedDoctors } from "@/components/home/featured-doctors";
 import { HomeHero } from "@/components/home/home-hero";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -56,6 +58,8 @@ export default function Home() {
   return (
     <>
       <HomeHero />
+      <DepartmentGrid />
+      <FeaturedDoctors />
 
       <section
         aria-labelledby="home-highlights-title"

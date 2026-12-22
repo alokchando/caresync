@@ -67,6 +67,8 @@ src/
       dashboard-home.tsx  Role-specific welcome panel
       dashboard-redirect.tsx  Client redirect for the shared /dashboard route
     home/
+      department-grid.tsx  Department cards linking to filtered specialist searches
+      featured-doctors.tsx Dynamic featured verified doctors fetched from the API
       home-hero.tsx     Framer Motion hero: entrance stagger, preview card, popular searches
       specialty-search-form.tsx  Specialty + city search bar (GET fallback, routes to /specialists)
     layout/
@@ -87,6 +89,7 @@ src/
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
+    doctors.ts          Public doctor types + fetchFeaturedVerifiedDoctors()
     server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
 ```
@@ -149,6 +152,12 @@ Session state is hydrated in the browser by `SessionProvider` from `GET /api/aut
 - **Popular searches:** three chips route to `/specialists?q=…&city=…` using the same helper.
 - **Reduced motion:** `useReducedMotion()` + `<MotionConfig reducedMotion="user">` skip looping animations and shorten the entrance transition to zero. The initial (hidden) state is identical on the server and client so hydration stays clean; only the transition timing changes.
 - `/specialists` itself is built separately; until then the search routes update the URL and the dev server returns the 404 page.
+
+## Departments and featured doctors
+
+Below the hero, `DepartmentGrid` renders six department cards — Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, and General Medicine — each linking to `/specialists?q=<department>&city=`.
+
+`FeaturedDoctors` is a client component that calls `fetchFeaturedVerifiedDoctors()` in `src/lib/doctors.ts`. It requests `GET /api/doctors?verified=true&sort=experience_desc&limit=50` through `apiClient` and keeps doctors whose `verified` is `true` and `badge` is `"featured"`. The section shows skeleton cards while loading, a retry state when the API is unavailable, an empty state when no doctor is featured, and doctor cards with avatar, specialization, department, location, experience, fee, and links to matching specialist search results.
 
 ## Authentication
 
