@@ -89,7 +89,33 @@ export type DoctorListParams = {
   limit?: number;
 };
 
+export type DoctorResponse = {
+  doctor: PublicDoctor;
+};
+
 const FEATURED_DOCTORS_LIMIT = 50;
+
+/** Fetches one public, non-suspended doctor profile by its profile id. */
+export async function fetchDoctor(
+  id: string,
+  signal?: AbortSignal,
+): Promise<PublicDoctor> {
+  const response = await apiClient.get<DoctorResponse>(
+    `/api/doctors/${encodeURIComponent(id)}`,
+    { signal },
+  );
+
+  if (
+    !response ||
+    !response.doctor ||
+    typeof response.doctor.id !== "string" ||
+    typeof response.doctor.fullName !== "string"
+  ) {
+    throw new Error("Unexpected doctor response");
+  }
+
+  return response.doctor;
+}
 
 /** Fetches one server-paginated page of the public doctor directory. */
 export async function fetchDoctors(

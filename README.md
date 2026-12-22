@@ -40,6 +40,7 @@ src/
     layout.tsx          Root layout: fonts, ThemeProvider, SessionProvider, Navbar, Footer, Toaster
     page.tsx            Home page: animated hero with specialty/city search + care highlights
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
+    specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
     login/page.tsx      Log in (email + password, Google OAuth)
@@ -76,8 +77,9 @@ src/
       specialty-search-form.tsx  Specialty + city search bar (GET fallback, routes to /specialists)
       testimonial-slider.tsx Auto-playing, accessible patient testimonial carousel
     specialists/
-      specialist-card.tsx  Doctor profile card with verified badge and wishlist toggle
+      specialist-card.tsx  Doctor profile card with verified badge, profile link, and wishlist toggle
       specialists-directory.tsx  Filterable, sortable, server-paginated directory
+      doctor-profile.tsx  Specialist detail: credentials, mode selector, live slots, Reserve flow
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -96,7 +98,9 @@ src/
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
-    doctors.ts          Public doctor types + directory and featured fetchers
+    doctors.ts          Public doctor types + directory, detail, and featured fetchers
+    slots.ts            Public slot types + live availability fetcher
+    appointments.ts     Appointment booking + Stripe Checkout session helpers
     wishlist.ts         Patient wishlist fetch/add/remove helpers
     server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
@@ -171,6 +175,17 @@ Session state is hydrated in the browser by `SessionProvider` from `GET /api/aut
 - **Doctor cards:** realistic profile data from the API (avatar/initials, specialization, department, bio, qualifications, location, experience, fee, languages, verification and badge status).
 - **Wishlist toggle:** signed-in users load `GET /api/wishlist` and toggle bookmarks with `POST /api/wishlist` / `DELETE /api/wishlist/:doctorId`, with Sonner toasts and pending states. Signed-out visitors are sent to `/login?next=...` preserving the current directory query.
 - **States:** loading skeletons, error with retry, invalid fee range, empty results with clear-filters action, and out-of-range page recovery.
+
+## Specialist profile (`/specialists/[id]`)
+
+`DoctorProfile` (in `src/components/specialists/doctor-profile.tsx`) loads `GET /api/doctors/:id` and shows the doctor's credentials, fee, consultation mode, live slots, and booking controls:
+
+- **Credentials and fee:** avatar/initials, verification and admin badge, specialization, department, location, experience, bio, qualifications, languages, verification date, and consultation fee in USD.
+- **Consultation mode:** In-Person / Online selector in the booking panel. The backend doctor schema has no mode field, so the choice is a front-end preference that changes the slot and summary labels (clinic visit vs. secure video consultation).
+- **Live available slots:** fetches `GET /api/slots?isBooked=false&fromDate=<today>&sort=date_time_asc&limit=100` through `src/lib/slots.ts`, matching the profile by its snapshotted `doctorName` because public doctor profiles do not expose the operator user id used by slots. Slots are grouped by date, selectable, and refreshable; loading, error, and empty states are handled.
+- **Reserve flow:** requires a signed-in session (signed-out clicks redirect to `/login?next=/specialists/<id>`). It calls `POST /api/appointments` with `{ slotId, reason? }` to atomically claim the slot, then `POST /api/payments/checkout` with `{ appointmentId }` and redirects to the returned Stripe `checkoutUrl`. Conflicts (`409 APPOINTMENT_CONFLICT`, `404 SLOT_NOT_FOUND`) refresh live availability; checkout failures (`503 STRIPE_NOT_CONFIGURED`, `502 STRIPE_ERROR`, etc.) keep the reserved appointment visible with next steps instead of losing the booking.
+- **Wishlist:** signed-in patients can bookmark/unbookmark the specialist from the profile header using the same wishlist API and Sonner toasts as the directory.
+- **Linking:** directory doctor cards link to `/specialists/[id]` from both the doctor name and the "View profile" action.
 
 ## Departments and featured doctors
 

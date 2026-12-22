@@ -1,4 +1,6 @@
+import Link from "next/link";
 import {
+  ArrowRightIcon,
   BadgeCheckIcon,
   BookmarkCheckIcon,
   BookmarkPlusIcon,
@@ -62,7 +64,12 @@ export function SpecialistCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="text-base font-semibold tracking-tight">
-              {doctor.fullName}
+              <Link
+                href={`/specialists/${doctor.id}`}
+                className="underline-offset-4 transition-colors hover:text-emerald-700 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:text-emerald-300"
+              >
+                {doctor.fullName}
+              </Link>
             </h2>
             {doctor.verified ? (
               <span
@@ -141,9 +148,13 @@ export function SpecialistCard({
       </dl>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-border/60 pt-4">
-        <span className="text-xs text-muted-foreground">
-          In-person consultation
-        </span>
+        <Link
+          href={`/specialists/${doctor.id}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 underline-offset-4 transition-colors hover:text-emerald-800 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-emerald-400 dark:hover:text-emerald-300"
+        >
+          View profile
+          <ArrowRightIcon aria-hidden="true" className="size-3.5" />
+        </Link>
         <Button
           type="button"
           variant="outline"
