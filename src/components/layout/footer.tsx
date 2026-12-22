@@ -60,6 +60,11 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/about" className={LINK_CLASS}>
+                  About CareSync
+                </Link>
+              </li>
             </ul>
           </nav>
 

@@ -41,6 +41,7 @@ src/
     page.tsx            Home page: animated hero with specialty/city search + care highlights
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
+    about/page.tsx      Company vision, mission, advisory board, partners, and clinical standards
     ai-assistant/page.tsx  Authenticated AI symptom triage chat
     checkout/[appointmentId]/page.tsx  Authenticated Stripe Checkout redirect for an appointment
     payment/success/page.tsx  Payment confirmation landing page (Stripe success redirect)
@@ -237,6 +238,15 @@ All three are `AuthGuard`-protected and render the shared `PaymentResult` compon
 ### `/payments/*` aliases
 
 The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
+
+## About (`/about`)
+
+`src/app/about/page.tsx` is a public server-rendered page covering:
+
+- **Vision & mission:** two highlighted statements with concrete pillars and commitments around connected care, informed choices, verified profiles, transparent fees, and secure records.
+- **Advisory board:** six advisor cards with specialty, credentials, focus area, and contribution, plus a note that advisors guide platform quality and do not give individual medical advice.
+- **Partner centers:** six partner hospitals/clinics across Bangladeshi cities with focus areas, descriptions, and links to filtered specialist searches for that city.
+- **Clinical standards:** six numbered standards covering verified profiles, evidence-informed AI triage, emergency escalation, transparent fees and secure payments, privacy/access, and continuous quality review, plus an emergency-care notice and CTA to `/specialists` and `/ai-assistant`.
 
 ## AI Health Assistant (`/ai-assistant`)
 
