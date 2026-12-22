@@ -9,6 +9,7 @@ import {
   CircleAlertIcon,
   ClockIcon,
   CreditCardIcon,
+  DownloadIcon,
   LayoutDashboardIcon,
   Loader2Icon,
   LogInIcon,
@@ -25,6 +26,7 @@ import { AuthCard } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
 import { ApiError, getApiErrorCode } from "@/lib/api-client";
 import { buildLoginHref } from "@/lib/auth-shared";
+import { downloadPaymentInvoice } from "@/lib/invoice";
 import {
   recordPaymentOutcome,
   syncPaymentStatus,
@@ -425,6 +427,7 @@ export function PaymentResult({
   const [timedOut, setTimedOut] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const initialRequestRef = useRef<{
     key: string;
     promise: Promise<PublicPayment>;
@@ -584,6 +587,23 @@ export function PaymentResult({
     setPolling(true);
   }
 
+  async function handleDownloadInvoice() {
+    if (!payment || downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      const fileName = await downloadPaymentInvoice(payment);
+      toast.success("Invoice downloaded", { description: fileName });
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error("Couldn't generate your invoice", {
+        description:
+          "Please try again. If the problem continues, reload the page and retry.",
+      });
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
+
   if (!hasRef || phase === "invalid") {
     return (
       <StatusCard
@@ -725,7 +745,20 @@ export function PaymentResult({
       <div className="flex w-full flex-col gap-2 pt-1">
         {payment.status === "paid" ? (
           <>
-            <Button asChild className="h-10 w-full">
+            <Button
+              type="button"
+              onClick={() => void handleDownloadInvoice()}
+              disabled={downloadingInvoice}
+              className="h-10 w-full"
+            >
+              {downloadingInvoice ? (
+                <Loader2Icon aria-hidden="true" className="animate-spin" />
+              ) : (
+                <DownloadIcon aria-hidden="true" />
+              )}
+              {downloadingInvoice ? "Generating invoice…" : "Download invoice (PDF)"}
+            </Button>
+            <Button asChild variant="outline" className="h-10 w-full">
               <Link href="/dashboard/patient">
                 <LayoutDashboardIcon aria-hidden="true" />
                 Go to patient dashboard
