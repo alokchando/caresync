@@ -41,6 +41,7 @@ src/
     page.tsx            Home page: animated hero with specialty/city search + care highlights
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
+    ai-assistant/page.tsx  Authenticated AI symptom triage chat
     checkout/[appointmentId]/page.tsx  Authenticated Stripe Checkout redirect for an appointment
     payment/success/page.tsx  Payment confirmation landing page (Stripe success redirect)
     payment/fail/page.tsx     Payment failure landing page
@@ -90,6 +91,8 @@ src/
     payments/
       checkout-redirect.tsx  Stripe Checkout session creation, redirect, and error states
       payment-result.tsx     Success/fail/cancel result card with DB status polling
+    ai/
+      ai-assistant-chat.tsx  Chat-style symptom intake, triage results, doctor cards, safety disclaimer
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -112,6 +115,7 @@ src/
     slots.ts            Public slot types + live availability fetcher
     appointments.ts     Appointment booking helpers
     payments.ts         Stripe Checkout, payment outcome, and status helpers
+    triage.ts           AI triage request helper and normalized response types
     search-params.ts    Query-param helpers for page searchParams (getFirstParam, toSearchString)
     wishlist.ts         Patient wishlist fetch/add/remove helpers
     server/session.ts   Server-only get-session fetch helper for the route handler
@@ -166,7 +170,7 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 - **Mobile:** below the `xl` breakpoint, the links and account actions move into a right-side shadcn Sheet.
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
-Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, `/auth/callback`, `/dashboard`, and `/dashboard/*` are implemented.
+Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/clinics`, `/how-it-works`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, `/auth/callback`, `/dashboard`, `/dashboard/*`, `/ai-assistant`, and the specialist/payment flows are implemented.
 
 ## Home hero
 
@@ -233,6 +237,15 @@ All three are `AuthGuard`-protected and render the shared `PaymentResult` compon
 ### `/payments/*` aliases
 
 The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
+
+## AI Health Assistant (`/ai-assistant`)
+
+`src/app/ai-assistant/page.tsx` wraps `AiAssistantChat` (`src/components/ai/ai-assistant-chat.tsx`) in `AuthGuard` because `POST /api/ai/triage` requires a signed-in session. `src/lib/triage.ts` sends `{ symptoms, history? }` and normalizes the `{ triage, doctors, disclaimer, meta }` response.
+
+- **Safety disclaimer:** a prominent amber notice at the top of the page always explains that the assistant is not a medical diagnosis or substitute for professional care and tells patients to call emergency services for emergencies. The server-returned disclaimer is shown in each result, and `emergency` urgency adds a red immediate-help alert.
+- **Chat flow:** patients describe symptoms in a textarea (Enter sends, Shift+Enter adds a new line), can reuse example prompts, and see their messages plus assistant triage cards. Follow-up messages send earlier descriptions as `history` (capped at 2,000 characters). A **New conversation** action resets the chat.
+- **Triage result:** urgency badge, recommended department with a filtered directory link, plain-language summary, warning signs, numbered next steps, and recommended doctor cards (avatar, specialization, verified badge, location, fee, experience, languages) with **Book appointment** and profile links to `/specialists/[id]`.
+- **Errors:** inline cards with a friendly explanation and retry/sign-in/specialist actions for network failures, `400` validation, `401` session expiry, `403`, `429`, `502 GEMINI_ERROR`, and `503 GEMINI_NOT_CONFIGURED`. Loading shows an "Analyzing…" state with the composer disabled while pending.
 
 ## Departments and featured doctors
 
