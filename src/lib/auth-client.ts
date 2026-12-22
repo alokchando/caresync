@@ -38,6 +38,7 @@ export {
   buildLoginHref,
   buildRegisterHref,
   DASHBOARD_HREFS,
+  getAppointmentsHref,
   getDashboardHref,
   getDashboardRoleForPath,
   getInitials,

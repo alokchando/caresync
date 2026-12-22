@@ -29,6 +29,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
+  getAppointmentsHref,
   getDashboardHref,
   getInitials,
   type SessionUser,
@@ -171,7 +172,7 @@ export function MobileNav({
                   Dashboard
                 </SheetLink>
                 <SheetLink
-                  href="/appointments"
+                  href={getAppointmentsHref(user.role)}
                   icon={CalendarDaysIcon}
                   onNavigate={close}
                 >

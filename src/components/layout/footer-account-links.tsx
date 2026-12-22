@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { getDashboardHref, useAuth } from "@/lib/auth-client";
+import { getAppointmentsHref, getDashboardHref, useAuth } from "@/lib/auth-client";
 
 const LINK_CLASS =
   "text-sm text-muted-foreground transition-colors hover:text-foreground";
@@ -22,7 +22,7 @@ export function FooterAccountLinks() {
   const links = user
     ? [
         { href: getDashboardHref(user.role), label: "Dashboard" },
-        { href: "/appointments", label: "Appointments" },
+        { href: getAppointmentsHref(user.role), label: "Appointments" },
         { href: "/profile", label: "Profile" },
       ]
     : [

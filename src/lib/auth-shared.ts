@@ -60,6 +60,13 @@ export function getDashboardHref(role: UserRole): string {
   return DASHBOARD_HREFS[role];
 }
 
+export const PATIENT_APPOINTMENTS_HREF = "/dashboard/patient/appointments";
+
+/** Patients manage bookings in their dashboard; other roles have a separate route. */
+export function getAppointmentsHref(role: UserRole): string {
+  return role === "user" ? PATIENT_APPOINTMENTS_HREF : "/appointments";
+}
+
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "CS";

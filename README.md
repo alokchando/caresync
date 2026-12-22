@@ -61,6 +61,7 @@ src/
     api/auth/session/route.ts  Same-origin session hydration endpoint
     dashboard/page.tsx  Sends signed-in visitors to their role dashboard
     dashboard/patient/page.tsx   Patient dashboard (role: user)
+    dashboard/patient/appointments/page.tsx  Patient appointments list, status filters, and cancellation
     dashboard/operator/page.tsx  Operator dashboard (role: operator)
     dashboard/admin/page.tsx     Admin dashboard (role: admin)
   components/
@@ -97,6 +98,9 @@ src/
       payment-result.tsx     Success/fail/cancel result card with DB status polling
     ai/
       ai-assistant-chat.tsx  Chat-style symptom intake, triage results, doctor cards, safety disclaimer
+    appointments/
+      appointment-status-badge.tsx  Status labels, icons, and color tones
+      patient-appointments.tsx      Patient booking list, filters, pagination, cancel confirmation
     profile/
       profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
@@ -121,7 +125,7 @@ src/
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
     slots.ts            Public slot types + live availability fetcher
-    appointments.ts     Appointment booking helpers
+    appointments.ts     Appointment booking, listing, cancellation helpers + status types
     payments.ts         Stripe Checkout, payment outcome, and status helpers
     triage.ts           AI triage request helper and normalized response types
     profile.ts          Profile API types, fetchers, and field validators
@@ -180,7 +184,7 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 - **Mobile:** below the `xl` breakpoint, the links and account actions move into a right-side shadcn Sheet.
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
-Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/clinics`, `/how-it-works`, `/appointments`, `/profile`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. `/login`, `/register`, `/auth/callback`, `/dashboard`, `/dashboard/*`, `/ai-assistant`, and the specialist/payment flows are implemented.
+Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/clinics`, `/how-it-works`, `/appointments`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. Patient appointments are implemented at `/dashboard/patient/appointments` (and patient-facing Appointments links point there). `/login`, `/register`, `/auth/callback`, `/dashboard`, `/dashboard/*`, `/ai-assistant`, `/profile`, and the specialist/payment flows are implemented.
 
 ## Home hero
 
@@ -247,6 +251,17 @@ All three are `AuthGuard`-protected and render the shared `PaymentResult` compon
 ### `/payments/*` aliases
 
 The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
+
+## Patient appointments (`/dashboard/patient/appointments`)
+
+`src/app/dashboard/patient/appointments/page.tsx` wraps `PatientAppointments` (`src/components/appointments/patient-appointments.tsx`) in `AuthGuard` + `RoleGuard` for the patient role (`user`). It lists the signed-in patient's own bookings via `GET /api/appointments` and exposes status badges and pending-booking cancellation.
+
+- **Status badges:** each appointment shows a color-coded badge with an icon — Pending, Confirmed, In progress, Completed, or Cancelled — plus a short explanation of the current state and completed/cancelled timestamps when available.
+- **Appointment details:** doctor name, clinic, appointment reference, date, time range, reason for visit, and any consultation notes or prescription returned by the API. Completed and cancelled bookings offer a **Book again** link to `/specialists?q=<doctor name>`.
+- **Filters and pagination:** status filter pills (All, Pending, Confirmed, In progress, Completed, Cancelled) send the API's `status` filter; results are paginated server-side (`page`/`limit`, 8 per page) with Previous/Next and numbered page controls. A refresh button reloads the current view.
+- **Cancel pending bookings:** a **Cancel appointment** button appears only for `pending` bookings. Clicking it opens an inline confirmation panel (focus moves to **Keep appointment**; Escape dismisses it; no browser `confirm()` dialog) describing the doctor, date, and time that will be released. Confirming calls `PATCH /api/appointments/:id/status` with `{ status: "cancelled" }`. On success the card updates in place (or leaves the Pending filter and adjusts pagination), the slot is released by the backend, and a Sonner toast confirms. Conflict/not-found errors toast and refresh the list; network errors keep the panel open for retry.
+- **States and errors:** loading skeletons, an error card with retry/support actions, status-specific empty states (with a reset-to-All action when filtered), and 401 handling that clears the client session and redirects to `/login?next=/dashboard/patient/appointments`.
+- **Navigation:** patient-facing Appointments links (user menu, mobile nav, footer, and the patient dashboard highlight cards) route to `/dashboard/patient/appointments` via `getAppointmentsHref(role)` in `src/lib/auth-shared.ts`; other roles resolve to `/appointments`.
 
 ## Profile (`/profile`)
 

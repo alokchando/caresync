@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   ActivityIcon,
+  ArrowRightIcon,
   CalendarCheckIcon,
   CalendarDaysIcon,
   ClipboardCheckIcon,
@@ -31,6 +32,7 @@ type DashboardHighlight = {
   icon: LucideIcon;
   title: string;
   description: string;
+  href?: string;
 };
 
 type DashboardRoleContent = {
@@ -55,12 +57,14 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
         title: "Appointments",
         description:
           "Review upcoming visits, reschedule when plans change, and check in before you arrive.",
+        href: "/dashboard/patient/appointments",
       },
       {
         icon: StethoscopeIcon,
         title: "Find specialists",
         description:
           "Search by specialty, clinic, or department to find the right clinician for your needs.",
+        href: "/specialists",
       },
       {
         icon: HeartPulseIcon,
@@ -189,12 +193,8 @@ export function DashboardHome({ role }: { role: UserRole }) {
         <ul className="mt-10 grid gap-4 md:grid-cols-3">
           {content.highlights.map((highlight) => {
             const Icon = highlight.icon;
-
-            return (
-              <li
-                key={highlight.title}
-                className="rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs"
-              >
+            const body = (
+              <>
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -210,6 +210,32 @@ export function DashboardHome({ role }: { role: UserRole }) {
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {highlight.description}
                 </p>
+                {highlight.href ? (
+                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    Open
+                    <ArrowRightIcon
+                      aria-hidden="true"
+                      className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </span>
+                ) : null}
+              </>
+            );
+
+            return (
+              <li key={highlight.title} className="h-full">
+                {highlight.href ? (
+                  <Link
+                    href={highlight.href}
+                    className="group flex h-full flex-col rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs transition-colors outline-none hover:border-emerald-500/40 hover:bg-emerald-50/40 focus-visible:ring-2 focus-visible:ring-ring dark:hover:border-emerald-400/30 dark:hover:bg-emerald-950/20"
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="flex h-full flex-col rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs">
+                    {body}
+                  </div>
+                )}
               </li>
             );
           })}

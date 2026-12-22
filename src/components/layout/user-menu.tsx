@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  getAppointmentsHref,
   getDashboardHref,
   getInitials,
   type SessionUser,
@@ -35,6 +36,7 @@ type UserMenuProps = {
 
 export function UserMenu({ user, isSigningOut, onSignOut }: UserMenuProps) {
   const dashboardHref = getDashboardHref(user.role);
+  const appointmentsHref = getAppointmentsHref(user.role);
 
   return (
     <DropdownMenu>
@@ -85,7 +87,7 @@ export function UserMenu({ user, isSigningOut, onSignOut }: UserMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/appointments">
+            <Link href={appointmentsHref}>
               <CalendarDaysIcon aria-hidden="true" />
               Appointments
             </Link>
