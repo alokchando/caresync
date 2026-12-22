@@ -22,6 +22,10 @@ export const PAYMENT_STATUSES = [
 
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
+export const PAYMENT_SORTS = ["newest", "oldest"] as const;
+
+export type PaymentSort = (typeof PAYMENT_SORTS)[number];
+
 export type PaymentOutcome = "success" | "fail" | "cancel";
 
 /** `PaymentPublic` DTO returned by the CareSync payments API. */
@@ -61,6 +65,27 @@ export type CheckoutResponse = {
   reused: boolean;
 };
 
+export type PaymentsListMeta = {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
+export type PaymentsListResponse = {
+  data: PublicPayment[];
+  meta: PaymentsListMeta;
+};
+
+export type PaymentListParams = {
+  status?: PaymentStatus;
+  sort?: PaymentSort;
+  page?: number;
+  limit?: number;
+};
+
 /** Stripe appends `session_id` to the redirect URL; `bookingRef` is also accepted. */
 export type PaymentRef = {
   sessionId?: string | null;
@@ -75,7 +100,7 @@ function isPaymentStatus(value: unknown): value is PaymentStatus {
 }
 
 function parsePayment(value: unknown, label: string): PublicPayment {
-  if (!value || typeof value !== "object") {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`Unexpected ${label} response`);
   }
 
@@ -90,6 +115,50 @@ function parsePayment(value: unknown, label: string): PublicPayment {
   }
 
   return value as PublicPayment;
+}
+
+function parsePaymentsMeta(value: unknown): PaymentsListMeta {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Unexpected payments response");
+  }
+
+  const record = value as Record<string, unknown>;
+  const total = record.total;
+  const page = record.page;
+  const limit = record.limit;
+
+  if (
+    typeof total !== "number" ||
+    typeof page !== "number" ||
+    typeof limit !== "number" ||
+    !Number.isFinite(total) ||
+    !Number.isFinite(page) ||
+    !Number.isFinite(limit) ||
+    page < 1 ||
+    limit < 1
+  ) {
+    throw new Error("Unexpected payments response");
+  }
+
+  const totalPages =
+    typeof record.totalPages === "number" && Number.isFinite(record.totalPages)
+      ? record.totalPages
+      : Math.ceil(total / limit);
+
+  return {
+    total,
+    page,
+    limit,
+    totalPages,
+    hasNextPage:
+      typeof record.hasNextPage === "boolean"
+        ? record.hasNextPage
+        : page * limit < total,
+    hasPreviousPage:
+      typeof record.hasPreviousPage === "boolean"
+        ? record.hasPreviousPage
+        : page > 1,
+  };
 }
 
 function refQuery(ref: PaymentRef): Record<string, string> {
@@ -169,4 +238,33 @@ export async function syncPaymentStatus(
     `/api/payments/status/${encodeURIComponent(bookingRef)}`,
   );
   return parsePayment(response?.payment, "payment status");
+}
+
+/** Fetches one server-paginated page of the signed-in patient's payments. */
+export async function fetchPayments(
+  params: PaymentListParams = {},
+  signal?: AbortSignal,
+): Promise<PaymentsListResponse> {
+  const response = await apiClient.get<{ data?: unknown; meta?: unknown }>(
+    "/api/payments",
+    {
+      query: {
+        status: params.status,
+        sort: params.sort,
+        page: params.page,
+        limit: params.limit,
+      },
+      signal,
+    },
+  );
+
+  if (!response || !Array.isArray(response.data)) {
+    throw new Error("Unexpected payments response");
+  }
+
+  const rawData: unknown[] = response.data;
+  const data = rawData.map((item) => parsePayment(item, "payments"));
+  const meta = parsePaymentsMeta(response.meta);
+
+  return { data, meta };
 }
