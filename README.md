@@ -39,6 +39,7 @@ src/
   app/
     layout.tsx          Root layout: fonts, ThemeProvider, SessionProvider, Navbar, Footer, Toaster
     page.tsx            Home page: animated hero with specialty/city search + care highlights
+    specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
     login/page.tsx      Log in (email + password, Google OAuth)
@@ -74,6 +75,9 @@ src/
       metrics-banner.tsx CareSync metrics banner
       specialty-search-form.tsx  Specialty + city search bar (GET fallback, routes to /specialists)
       testimonial-slider.tsx Auto-playing, accessible patient testimonial carousel
+    specialists/
+      specialist-card.tsx  Doctor profile card with verified badge and wishlist toggle
+      specialists-directory.tsx  Filterable, sortable, server-paginated directory
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -92,7 +96,8 @@ src/
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
-    doctors.ts          Public doctor types + fetchFeaturedVerifiedDoctors()
+    doctors.ts          Public doctor types + directory and featured fetchers
+    wishlist.ts         Patient wishlist fetch/add/remove helpers
     server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
 ```
@@ -154,7 +159,18 @@ Session state is hydrated in the browser by `SessionProvider` from `GET /api/aut
 - **Search bar:** `SpecialtySearchForm` renders a labeled specialty input (`name="q"`), city input (`name="city"`), and Search button, with `<datalist>` suggestions from `src/lib/specialists.ts` (10 specialties, 8 Bangladeshi cities). Submitting pushes `buildSpecialistsHref({ specialty, city })` through the Next router. The URL always includes both params, trimmed and URL-encoded — an empty submit goes to `/specialists?q=&city=`. The `<form>` keeps `action="/specialists" method="get"`, so it still works without JavaScript.
 - **Popular searches:** three chips route to `/specialists?q=…&city=…` using the same helper.
 - **Reduced motion:** `useReducedMotion()` + `<MotionConfig reducedMotion="user">` skip looping animations and shorten the entrance transition to zero. The initial (hidden) state is identical on the server and client so hydration stays clean; only the transition timing changes.
-- `/specialists` itself is built separately; until then the search routes update the URL and the dev server returns the 404 page.
+- `/specialists` is implemented in `src/app/specialists/page.tsx`. It reads the `q` and `city` query params from home search links and shows matching doctors.
+
+## Specialist directory (`/specialists`)
+
+`SpecialistsDirectory` (in `src/components/specialists/`) fetches `GET /api/doctors` with server-side filtering, sorting, and pagination:
+
+- **Filters:** search text (`q`), department (`department`), city/location (`location`), min/max consultation fee (`minFee`, `maxFee`), and verified-only (`verified`). Changes are debounced, reset to page 1, and mirrored in the URL query string.
+- **Sorting:** newest, most experienced, fee low-to-high, fee high-to-low, and name A–Z.
+- **Pagination:** 4 doctors per page using the API's `page`/`limit` and `meta` (`total`, `totalPages`, `hasNextPage`, `hasPreviousPage`) with previous/next and numbered page controls.
+- **Doctor cards:** realistic profile data from the API (avatar/initials, specialization, department, bio, qualifications, location, experience, fee, languages, verification and badge status).
+- **Wishlist toggle:** signed-in users load `GET /api/wishlist` and toggle bookmarks with `POST /api/wishlist` / `DELETE /api/wishlist/:doctorId`, with Sonner toasts and pending states. Signed-out visitors are sent to `/login?next=...` preserving the current directory query.
+- **States:** loading skeletons, error with retry, invalid fee range, empty results with clear-filters action, and out-of-range page recovery.
 
 ## Departments and featured doctors
 
