@@ -138,6 +138,20 @@ export async function apiFetch<T>(
   return data as T;
 }
 
+/** Extracts the backend error code (`data.error.code`) from an API error. */
+export function getApiErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== "object") return null;
+  const record = data as Record<string, unknown>;
+  const nested = record.error;
+  if (nested && typeof nested === "object") {
+    const code = (nested as Record<string, unknown>).code;
+    return typeof code === "string" ? code : null;
+  }
+  return typeof record.code === "string" ? record.code : null;
+}
+
 type MethodOptions = Omit<ApiRequestOptions, "method" | "body">;
 
 export const apiClient = {

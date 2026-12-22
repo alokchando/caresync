@@ -41,6 +41,13 @@ src/
     page.tsx            Home page: animated hero with specialty/city search + care highlights
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
+    checkout/[appointmentId]/page.tsx  Authenticated Stripe Checkout redirect for an appointment
+    payment/success/page.tsx  Payment confirmation landing page (Stripe success redirect)
+    payment/fail/page.tsx     Payment failure landing page
+    payment/cancel/page.tsx   Checkout cancelled landing page
+    payments/success/page.tsx  Alias redirect to /payment/success (backend default URL)
+    payments/fail/page.tsx     Alias redirect to /payment/fail
+    payments/cancel/page.tsx   Alias redirect to /payment/cancel
     globals.css         Tailwind v4 import + shadcn/ui theme tokens
     icon.svg            Favicon
     login/page.tsx      Log in (email + password, Google OAuth)
@@ -80,6 +87,9 @@ src/
       specialist-card.tsx  Doctor profile card with verified badge, profile link, and wishlist toggle
       specialists-directory.tsx  Filterable, sortable, server-paginated directory
       doctor-profile.tsx  Specialist detail: credentials, mode selector, live slots, Reserve flow
+    payments/
+      checkout-redirect.tsx  Stripe Checkout session creation, redirect, and error states
+      payment-result.tsx     Success/fail/cancel result card with DB status polling
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -91,7 +101,7 @@ src/
     theme-toggle.tsx    Light / Dark / System dropdown
     ui/                 shadcn/ui components (button, card, sheet, sonner, …)
   lib/
-    api-client.ts       Fetch wrapper with credentials + typed helpers
+    api-client.ts       Fetch wrapper with credentials + typed helpers + getApiErrorCode()
     auth-client.ts      Better Auth browser client + useAuth() wrapper
     auth-shared.ts      Directive-free auth types and pure helpers
     auth-validation.ts  Form validators (email, name, password, avatar URL)
@@ -100,7 +110,9 @@ src/
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
     slots.ts            Public slot types + live availability fetcher
-    appointments.ts     Appointment booking + Stripe Checkout session helpers
+    appointments.ts     Appointment booking helpers
+    payments.ts         Stripe Checkout, payment outcome, and status helpers
+    search-params.ts    Query-param helpers for page searchParams (getFirstParam, toSearchString)
     wishlist.ts         Patient wishlist fetch/add/remove helpers
     server/session.ts   Server-only get-session fetch helper for the route handler
     utils.ts            cn() class-name helper
@@ -183,9 +195,44 @@ Session state is hydrated in the browser by `SessionProvider` from `GET /api/aut
 - **Credentials and fee:** avatar/initials, verification and admin badge, specialization, department, location, experience, bio, qualifications, languages, verification date, and consultation fee in USD.
 - **Consultation mode:** In-Person / Online selector in the booking panel. The backend doctor schema has no mode field, so the choice is a front-end preference that changes the slot and summary labels (clinic visit vs. secure video consultation).
 - **Live available slots:** fetches `GET /api/slots?isBooked=false&fromDate=<today>&sort=date_time_asc&limit=100` through `src/lib/slots.ts`, matching the profile by its snapshotted `doctorName` because public doctor profiles do not expose the operator user id used by slots. Slots are grouped by date, selectable, and refreshable; loading, error, and empty states are handled.
-- **Reserve flow:** requires a signed-in session (signed-out clicks redirect to `/login?next=/specialists/<id>`). It calls `POST /api/appointments` with `{ slotId, reason? }` to atomically claim the slot, then `POST /api/payments/checkout` with `{ appointmentId }` and redirects to the returned Stripe `checkoutUrl`. Conflicts (`409 APPOINTMENT_CONFLICT`, `404 SLOT_NOT_FOUND`) refresh live availability; checkout failures (`503 STRIPE_NOT_CONFIGURED`, `502 STRIPE_ERROR`, etc.) keep the reserved appointment visible with next steps instead of losing the booking.
+- **Reserve flow:** requires a signed-in session (signed-out clicks redirect to `/login?next=/specialists/<id>`). It calls `POST /api/appointments` with `{ slotId, reason? }` to atomically claim the slot, then navigates to `/checkout/<appointmentId>` where the Stripe Checkout session is created and the browser is redirected to Stripe. Conflicts (`409 APPOINTMENT_CONFLICT`, `404 SLOT_NOT_FOUND`) refresh live availability; checkout errors are handled on the checkout page with retry and dashboard actions while the appointment stays reserved.
 - **Wishlist:** signed-in patients can bookmark/unbookmark the specialist from the profile header using the same wishlist API and Sonner toasts as the directory.
 - **Linking:** directory doctor cards link to `/specialists/[id]` from both the doctor name and the "View profile" action.
+
+## Checkout and payment results
+
+Payment is a two-step flow: the appointment is reserved on the specialist profile, then `/checkout/[appointmentId]` starts Stripe Checkout and Stripe redirects back to the result pages.
+
+### `/checkout/[appointmentId]`
+
+`CheckoutRedirect` (in `src/components/payments/checkout-redirect.tsx`) is wrapped in `AuthGuard` and validates the 24-character appointment id. It calls `POST /api/payments/checkout` with `{ appointmentId }` (cached across React Strict Mode effect re-runs so only one request is sent), shows a "Preparing secure checkout…" state, then sends the browser to the returned `checkoutUrl` with `window.location.replace()` and a manual "Continue to Stripe checkout" fallback link.
+
+Failures map to friendly cards with next steps instead of losing the reserved appointment:
+
+- `503 STRIPE_NOT_CONFIGURED` — appointment reserved but online payment isn't configured.
+- `502 STRIPE_ERROR` / network errors — retry button; appointment stays reserved.
+- `ALREADY_PAID`, `APPOINTMENT_NOT_PAYABLE`, `FEE_NOT_CONFIGURED` — explain why checkout isn't needed/possible.
+- `CHECKOUT_IN_PROGRESS` — retry after a moment.
+- `404` / `APPOINTMENT_NOT_FOUND` / `DOCTOR_NOT_FOUND`, `403 FORBIDDEN`, `400` / `INVALID_ID` — explain the link/appointment problem.
+- `401` — Sonner toast and redirect to `/login?next=/checkout/<appointmentId>`.
+
+Every error card links to the patient dashboard and back to `/specialists`.
+
+### `/payment/success`, `/payment/fail`, `/payment/cancel`
+
+All three are `AuthGuard`-protected and render the shared `PaymentResult` component (`src/components/payments/payment-result.tsx`). They read `session_id` (or `sessionId`) and/or `bookingRef` from the query string via `getFirstParam()`; a missing reference shows an incomplete-link card.
+
+- **`/payment/success`** calls `GET /api/payments/success?session_id=...` (or `bookingRef=...`) to reconcile the payment with Stripe.
+- **`/payment/fail`** and **`/payment/cancel`** call `POST /api/payments/fail|cancel` with `{ session_id?, bookingRef? }` to record the reported outcome. The backend re-checks Stripe first, so a session that was actually paid is never downgraded, and the UI shows the paid confirmation instead.
+- **Status polling:** after the initial request, the page polls `GET /api/payments/status/:bookingRef` every 3 seconds for up to 20 attempts until the persisted status is no longer `pending` (or a timeout/error occurs). Pending timeouts and transient poll errors offer **Check status again**.
+- **Result states:** the card shows the specialist, clinic, date/time, amount (formatted from cents), booking reference, transaction id when present, and a status badge for `paid`, `pending`, `failed`, `cancelled`, or `expired`. Actions depend on status: dashboard and browse specialists for `paid`; **Try payment again** / **Resume payment** / **Start a new checkout** (all route to `/checkout/[appointmentId]`) plus dashboard for failed, cancelled, and expired sessions; retry buttons for initial request errors.
+- **Auth:** a `401` shows a Sonner toast and redirects to login with the current `/payment/*` URL preserved in `next`.
+
+`src/lib/payments.ts` holds the `PublicPayment` / `PaymentStatus` types and `createCheckoutSession()`, `syncPaymentSuccess()`, `recordPaymentOutcome()`, and `syncPaymentStatus()` helpers. `src/lib/search-params.ts` holds the shared `getFirstParam()` / `toSearchString()` helpers.
+
+### `/payments/*` aliases
+
+The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
 
 ## Departments and featured doctors
 

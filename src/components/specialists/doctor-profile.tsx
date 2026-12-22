@@ -32,13 +32,8 @@ import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ApiError } from "@/lib/api-client";
-import {
-  createAppointment,
-  createCheckoutSession,
-  getApiErrorCode,
-  type PublicAppointment,
-} from "@/lib/appointments";
+import { ApiError, getApiErrorCode } from "@/lib/api-client";
+import { createAppointment } from "@/lib/appointments";
 import { useAuth } from "@/lib/auth-client";
 import { buildLoginHref, getInitials } from "@/lib/auth-shared";
 import {
@@ -176,9 +171,6 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [isReserving, setIsReserving] = useState(false);
-  const [reservedAppointment, setReservedAppointment] =
-    useState<PublicAppointment | null>(null);
-  const [reservedNotice, setReservedNotice] = useState("");
 
   const [bookmarkedDoctorIds, setBookmarkedDoctorIds] = useState<Set<string>>(
     new Set(),
@@ -392,12 +384,16 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
 
     setIsReserving(true);
 
-    let appointment: PublicAppointment;
     try {
-      appointment = await createAppointment({
+      const appointment = await createAppointment({
         slotId: selectedSlot.id,
         reason: reason.trim() || undefined,
       });
+      toast.success("Appointment reserved", {
+        description: "Taking you to secure Stripe checkout…",
+      });
+      router.push(`/checkout/${appointment.id}`);
+      setIsReserving(false);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         toast.error("Session expired", {
@@ -431,68 +427,6 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
               : "Please check your connection and try again.",
         });
       }
-      setIsReserving(false);
-      return;
-    }
-
-    try {
-      const checkout = await createCheckoutSession(appointment.id);
-      toast.success("Appointment reserved", {
-        description: "Redirecting you to secure Stripe checkout…",
-      });
-      window.location.assign(checkout.checkoutUrl);
-      setIsReserving(false);
-      return;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        toast.error("Session expired", {
-          description:
-            "Your appointment is held. Please sign in again to complete payment.",
-        });
-        setIsReserving(false);
-        router.push(buildLoginHref(currentPath));
-        return;
-      }
-
-      const code = getApiErrorCode(error);
-      let notice =
-        "Your slot is held. We couldn't start secure checkout right now.";
-
-      if (
-        code === "STRIPE_NOT_CONFIGURED" ||
-        (error instanceof ApiError && error.status === 503)
-      ) {
-        notice =
-          "Your appointment is reserved, but online payment isn't configured on this server yet. You can complete payment from your patient dashboard.";
-        toast.warning("Appointment reserved — payment unavailable", {
-          description:
-            "Your slot is held, but Stripe checkout isn't configured.",
-        });
-      } else if (
-        code === "STRIPE_ERROR" ||
-        (error instanceof ApiError && error.status === 502)
-      ) {
-        notice =
-          "Your appointment is reserved, but the payment page couldn't be created. Please try payment again from your patient dashboard.";
-        toast.error("Appointment reserved — checkout failed", {
-          description:
-            "Your slot is held. Please retry payment from your patient dashboard.",
-        });
-      } else if (code === "ALREADY_PAID") {
-        notice = "This appointment is already marked as paid.";
-        toast.info("Appointment already paid", {
-          description: "No further payment is needed.",
-        });
-      } else {
-        toast.warning("Appointment reserved — checkout unavailable", {
-          description:
-            "Your slot is held. Please complete payment from your patient dashboard.",
-        });
-      }
-
-      setReservedAppointment(appointment);
-      setReservedNotice(notice);
-      refreshSlots(true);
       setIsReserving(false);
     }
   }
@@ -918,18 +852,6 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
 
           <aside className="lg:sticky lg:top-24">
             <div className="rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs sm:p-6">
-              {reservedAppointment ? (
-                <ReservedPanel
-                  appointment={reservedAppointment}
-                  notice={reservedNotice}
-                  onBookAnother={() => {
-                    setReservedAppointment(null);
-                    setReservedNotice("");
-                    setReason("");
-                  }}
-                />
-              ) : (
-                <>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="text-base font-semibold tracking-tight">
@@ -1092,80 +1014,10 @@ export function DoctorProfile({ doctorId }: { doctorId: string }) {
                     ${profile.fee} securely. The slot is held for you while you
                     complete payment.
                   </p>
-                </>
-              )}
             </div>
           </aside>
         </div>
       </section>
-    </div>
-  );
-}
-
-function ReservedPanel({
-  appointment,
-  notice,
-  onBookAnother,
-}: {
-  appointment: PublicAppointment;
-  notice: string;
-  onBookAnother: () => void;
-}) {
-  return (
-    <div role="status">
-      <span className="flex size-10 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-        <CheckCircle2Icon aria-hidden="true" className="size-5" />
-      </span>
-      <h2 className="mt-3 text-base font-semibold tracking-tight">
-        Appointment reserved
-      </h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-        {notice}
-      </p>
-
-      <dl className="mt-4 space-y-2 rounded-xl border border-border/70 bg-background/60 p-3.5 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Doctor</dt>
-          <dd className="text-right font-medium">{appointment.doctorName}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Date</dt>
-          <dd className="text-right font-medium">
-            {formatSlotDate(appointment.date)}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Time</dt>
-          <dd className="text-right font-medium">
-            {formatSlotTime(appointment.startTime)} –{" "}
-            {formatSlotTime(appointment.endTime)}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Clinic</dt>
-          <dd className="text-right font-medium">{appointment.clinic}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Status</dt>
-          <dd className="text-right font-medium capitalize">
-            {appointment.status}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-4 flex flex-col gap-2">
-        <Button asChild className="h-10 w-full">
-          <Link href="/dashboard/patient">Go to patient dashboard</Link>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onBookAnother}
-          className="h-10 w-full"
-        >
-          Book another time
-        </Button>
-      </div>
     </div>
   );
 }
