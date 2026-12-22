@@ -19,8 +19,9 @@ Open [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_API_URL` | Base URL of the CareSync Express API (no trailing slash). Used by the browser for auth actions (`/api/auth/*`) and `apiClient`.                        | `http://localhost:5000` |
 | `API_URL`             | Server-side base URL of the Express API. `/api/auth/session` calls `${API_URL}/api/auth/get-session` to hydrate sessions. Falls back to `NEXT_PUBLIC_API_URL` when omitted. | `http://localhost:5000` |
 | `NEXT_PUBLIC_APP_URL` | Public URL of this client app                                                                                                                         | `http://localhost:3000` |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | Public ImgBB API key used by `/profile` to upload avatar images directly from the browser. Get a free key at [api.imgbb.com](https://api.imgbb.com/). | `your-imgbb-key` |
 
-Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them. `API_URL` stays on the Next.js server.
+Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them. `API_URL` stays on the Next.js server. `NEXT_PUBLIC_IMGBB_API_KEY` is a public upload key, so use a dedicated key rather than sharing a secret key.
 
 ## Scripts
 
@@ -56,6 +57,7 @@ src/
     login/page.tsx      Log in (email + password, Google OAuth)
     register/page.tsx   Create account (patient or operator, Google OAuth)
     auth/callback/page.tsx  Google OAuth landing point, redirects by role
+    profile/page.tsx    Authenticated profile editor (name, bio, phone, ImgBB avatar)
     api/auth/session/route.ts  Same-origin session hydration endpoint
     dashboard/page.tsx  Sends signed-in visitors to their role dashboard
     dashboard/patient/page.tsx   Patient dashboard (role: user)
@@ -95,6 +97,8 @@ src/
       payment-result.tsx     Success/fail/cancel result card with DB status polling
     ai/
       ai-assistant-chat.tsx  Chat-style symptom intake, triage results, doctor cards, safety disclaimer
+    profile/
+      profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
       contact-form.tsx       Validated contact form with Sonner toast feedback
     layout/
@@ -120,6 +124,8 @@ src/
     appointments.ts     Appointment booking helpers
     payments.ts         Stripe Checkout, payment outcome, and status helpers
     triage.ts           AI triage request helper and normalized response types
+    profile.ts          Profile API types, fetchers, and field validators
+    imgbb.ts            ImgBB avatar upload helper + image file validation
     search-params.ts    Query-param helpers for page searchParams (getFirstParam, toSearchString)
     wishlist.ts         Patient wishlist fetch/add/remove helpers
     server/session.ts   Server-only get-session fetch helper for the route handler
@@ -242,6 +248,15 @@ All three are `AuthGuard`-protected and render the shared `PaymentResult` compon
 
 The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/success?session_id={CHECKOUT_SESSION_ID}` and `<CLIENT_URL>/payments/cancel?session_id={CHECKOUT_SESSION_ID}`). `src/app/payments/success/page.tsx`, `src/app/payments/cancel/page.tsx`, and `src/app/payments/fail/page.tsx` are server components that `redirect()` to the canonical singular `/payment/*` routes while preserving the query string.
 
+## Profile (`/profile`)
+
+`src/app/profile/page.tsx` wraps `ProfileEditor` (`src/components/profile/profile-editor.tsx`) in `AuthGuard`. The editor loads the full user profile from `GET /api/auth/me` and saves changes with `PATCH /api/auth/profile` (`{ name, bio, phone, avatarUrl }`) through `src/lib/profile.ts`.
+
+- **Fields:** full name (required, 2–80 characters), optional phone (7–20 digits with optional `+` and separators, matching the server rule; empty clears it), optional bio (up to 500 characters with a live counter), and a read-only email field. Client-side validation mirrors the server rules and runs on blur and submit; server validation errors are surfaced inline and via Sonner.
+- **Avatar upload:** selecting a file validates JPG/PNG/WebP/GIF up to 5 MB, previews it locally, uploads it immediately to ImgBB (`POST https://api.imgbb.com/1/upload?key=...` with the base64 image) using `src/lib/imgbb.ts`, and stores the returned hosted URL in the form. **Save changes** then persists the `avatarUrl` through the profile PATCH; **Remove** clears it. If `NEXT_PUBLIC_IMGBB_API_KEY` is missing, the upload shows a clear configuration error.
+- **Session sync:** after a save, `updateUser()` updates the shared session so the navbar and account menu reflect the new name and avatar without a refresh. `normalizeSessionUser()` prefers a non-empty `avatarUrl` over `image`, and `updateUser()` aborts any stale in-flight session hydration.
+- **States:** loading skeleton, load-error card with retry and support link, save/upload busy states, Reset changes, and inline success confirmation. An account summary aside shows name, email, role badge, and phone.
+
 ## Contact & support (`/contact`)
 
 `src/app/contact/page.tsx` is a public page with anchor navigation and four main sections:
@@ -283,7 +298,7 @@ Below the hero, `DepartmentGrid` renders six department cards — Cardiology, Ne
 
 ## Authentication
 
-Better Auth is used through `authClient` in `src/lib/auth-client.ts` for auth actions (`signIn`, `signUp`, `signOut`) with `baseURL` = `NEXT_PUBLIC_API_URL` and `credentials: "include"`. `useAuth()` wraps `SessionProvider` and returns `{ user, session, status, isPending, error, refresh, refetch, seedUser, clearSession }`, with `role` normalized to `admin | operator | user` (anything unknown falls back to `user`). Pure types and helpers (`sanitizeNextPath`, `resolvePostAuthRedirect`, `getDashboardHref`, `buildLoginHref`, …) live in `src/lib/auth-shared.ts` and are re-exported from `auth-client.ts`.
+Better Auth is used through `authClient` in `src/lib/auth-client.ts` for auth actions (`signIn`, `signUp`, `signOut`) with `baseURL` = `NEXT_PUBLIC_API_URL` and `credentials: "include"`. `useAuth()` wraps `SessionProvider` and returns `{ user, session, status, isPending, error, refresh, refetch, seedUser, updateUser, clearSession }`, with `role` normalized to `admin | operator | user` (anything unknown falls back to `user`). Pure types and helpers (`sanitizeNextPath`, `resolvePostAuthRedirect`, `getDashboardHref`, `buildLoginHref`, …) live in `src/lib/auth-shared.ts` and are re-exported from `auth-client.ts`.
 
 ### Pages and flows
 
@@ -350,7 +365,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ## Deployment
 
-The client is deployed to Vercel as its own project (`caresync-client`); the Express API is a separate Vercel project. `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL`, `API_URL`, and `NEXT_PUBLIC_APP_URL` in the Vercel project's environment variables before deploying.
+The client is deployed to Vercel as its own project (`caresync-client`); the Express API is a separate Vercel project. `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL`, `API_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_IMGBB_API_KEY` in the Vercel project's environment variables before deploying.
 
 ## Notes for contributors
 

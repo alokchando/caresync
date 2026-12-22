@@ -60,7 +60,7 @@ export {
  * Reads the hydrated session from `SessionProvider`.
  *
  * Keeps the original `{ user, isPending, error, refetch }` shape and adds
- * `status`, `session`, `refresh`, `seedUser`, and `clearSession`.
+ * `status`, `session`, `refresh`, `seedUser`, `updateUser`, and `clearSession`.
  */
 export function useAuth() {
   const session = useSession();
@@ -74,6 +74,7 @@ export function useAuth() {
     refresh: session.refresh,
     refetch: session.refresh,
     seedUser: session.seedUser,
+    updateUser: session.updateUser,
     clearSession: session.clearSession,
   };
 }

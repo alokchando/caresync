@@ -81,10 +81,15 @@ export function normalizeSessionUser(rawUser: unknown): SessionUser | null {
   if (!id && !email) return null;
 
   const name = typeof record.name === "string" ? record.name.trim() : "";
-  const image =
-    typeof record.image === "string" && record.image.trim()
-      ? record.image.trim()
+  const avatarUrl =
+    typeof record.avatarUrl === "string" && record.avatarUrl.trim()
+      ? record.avatarUrl.trim()
       : null;
+  const image =
+    avatarUrl ??
+    (typeof record.image === "string" && record.image.trim()
+      ? record.image.trim()
+      : null);
 
   return {
     id,

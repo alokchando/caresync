@@ -39,6 +39,8 @@ export type SessionContextValue = SessionState & {
   refresh: () => Promise<void>;
   /** Immediately marks a user as signed in (after login / registration). */
   seedUser: (rawUser: unknown) => void;
+  /** Replaces the signed-in user in place without resetting session metadata. */
+  updateUser: (rawUser: unknown) => void;
   /** Immediately clears the session (after sign-out). */
   clearSession: () => void;
 };
@@ -220,6 +222,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateUser = useCallback((rawUser: unknown) => {
+    const user = normalizeSessionUser(rawUser);
+    if (!user) return;
+
+    // Keep an older hydration response from overwriting the fresh profile.
+    abortRef.current?.abort();
+    abortRef.current = null;
+    requestIdRef.current += 1;
+
+    setState((previous) =>
+      previous.status === "authenticated" ? { ...previous, user } : previous,
+    );
+  }, []);
+
   const clearSession = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
@@ -233,9 +249,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isPending: state.status === "loading",
       refresh,
       seedUser,
+      updateUser,
       clearSession,
     }),
-    [state, refresh, seedUser, clearSession],
+    [state, refresh, seedUser, updateUser, clearSession],
   );
 
   return (
