@@ -67,10 +67,13 @@ src/
       dashboard-home.tsx  Role-specific welcome panel
       dashboard-redirect.tsx  Client redirect for the shared /dashboard route
     home/
+      care-workflow.tsx  Four-step care workflow (find, slot, payment, consultation)
       department-grid.tsx  Department cards linking to filtered specialist searches
       featured-doctors.tsx Dynamic featured verified doctors fetched from the API
       home-hero.tsx     Framer Motion hero: entrance stagger, preview card, popular searches
+      metrics-banner.tsx CareSync metrics banner
       specialty-search-form.tsx  Specialty + city search bar (GET fallback, routes to /specialists)
+      testimonial-slider.tsx Auto-playing, accessible patient testimonial carousel
     layout/
       navbar.tsx        Sticky navbar: nav links, auth actions, sign-out
       mobile-nav.tsx    Right-side sheet menu for smaller screens
@@ -158,6 +161,12 @@ Session state is hydrated in the browser by `SessionProvider` from `GET /api/aut
 Below the hero, `DepartmentGrid` renders six department cards — Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, and General Medicine — each linking to `/specialists?q=<department>&city=`.
 
 `FeaturedDoctors` is a client component that calls `fetchFeaturedVerifiedDoctors()` in `src/lib/doctors.ts`. It requests `GET /api/doctors?verified=true&sort=experience_desc&limit=50` through `apiClient` and keeps doctors whose `verified` is `true` and `badge` is `"featured"`. The section shows skeleton cards while loading, a retry state when the API is unavailable, an empty state when no doctor is featured, and doctor cards with avatar, specialization, department, location, experience, fee, and links to matching specialist search results.
+
+## Workflow, metrics, and testimonials
+
+- `CareWorkflow` renders the four-step journey: **Find Doctor → Pick Slot → Instant Payment → Get Consultation**.
+- `MetricsBanner` highlights key platform numbers (care departments, cities covered, patient rating, online booking availability) on a dark emerald band.
+- `TestimonialSlider` is an accessible patient testimonial carousel with previous/next buttons, dot navigation, slide counter, 6.5 s autoplay, pause on hover/focus, reduced-motion support, and realistic patient stories across cardiology, dermatology, pediatrics, and neurology.
 
 ## Authentication
 

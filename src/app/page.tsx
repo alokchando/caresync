@@ -9,9 +9,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { CareWorkflow } from "@/components/home/care-workflow";
 import { DepartmentGrid } from "@/components/home/department-grid";
 import { FeaturedDoctors } from "@/components/home/featured-doctors";
 import { HomeHero } from "@/components/home/home-hero";
+import { MetricsBanner } from "@/components/home/metrics-banner";
+import { TestimonialSlider } from "@/components/home/testimonial-slider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +63,9 @@ export default function Home() {
       <HomeHero />
       <DepartmentGrid />
       <FeaturedDoctors />
+      <CareWorkflow />
+      <MetricsBanner />
+      <TestimonialSlider />
 
       <section
         aria-labelledby="home-highlights-title"
