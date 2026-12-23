@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PARTNER_CENTERS } from "@/lib/care-directory";
 import { buildSpecialistsHref } from "@/lib/specialists";
 import { cn } from "@/lib/utils";
 
@@ -41,15 +42,6 @@ type Advisor = {
   focus: string;
   contribution: string;
   toneClass: string;
-};
-
-type PartnerCenter = {
-  name: string;
-  city: string;
-  established: string;
-  focusAreas: string[];
-  description: string;
-  badge: string;
 };
 
 type ClinicalStandard = {
@@ -174,63 +166,6 @@ const ADVISORS: Advisor[] = [
       "Advises on consent language, privacy safeguards, and making care easier to reach for underserved communities.",
     toneClass:
       "bg-teal-500/10 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300",
-  },
-];
-
-const PARTNER_CENTERS: PartnerCenter[] = [
-  {
-    name: "Lakeshore Medical Center",
-    city: "Dhaka",
-    established: "Est. 2009",
-    focusAreas: ["Cardiology", "Internal Medicine", "Diagnostics"],
-    description:
-      "A multidisciplinary center with outpatient clinics, imaging, and a 24/7 emergency department.",
-    badge: "24/7 emergency",
-  },
-  {
-    name: "Meghna Heart & Vascular Centre",
-    city: "Dhaka",
-    established: "Est. 2014",
-    focusAreas: ["Cardiology", "Cardiac Surgery", "Rehabilitation"],
-    description:
-      "Dedicated cardiovascular care with preventive clinics, diagnostic testing, and recovery programs.",
-    badge: "Cardiac care",
-  },
-  {
-    name: "Chattogram Care Hospital",
-    city: "Chattogram",
-    established: "Est. 2011",
-    focusAreas: ["General Medicine", "Orthopedics", "Emergency"],
-    description:
-      "A regional hospital serving the port city with inpatient wards, surgical suites, and fracture care.",
-    badge: "Regional hospital",
-  },
-  {
-    name: "Sylhet Green Health Centre",
-    city: "Sylhet",
-    established: "Est. 2017",
-    focusAreas: ["Pediatrics", "Dermatology", "Family Medicine"],
-    description:
-      "A community-focused clinic with child health checks, skin care, and preventive family consultations.",
-    badge: "Family clinic",
-  },
-  {
-    name: "Rajshahi Family Care Clinic",
-    city: "Rajshahi",
-    established: "Est. 2013",
-    focusAreas: ["General Medicine", "Women's Health", "Preventive Care"],
-    description:
-      "Neighborhood clinics offering routine checkups, chronic condition follow-up, and maternal health support.",
-    badge: "Preventive care",
-  },
-  {
-    name: "Khulna Crescent Diagnostics & Polyclinic",
-    city: "Khulna",
-    established: "Est. 2016",
-    focusAreas: ["Neurology", "Endocrinology", "Laboratory"],
-    description:
-      "An outpatient polyclinic pairing specialist consultations with same-day pathology and diagnostic reporting.",
-    badge: "Diagnostics",
   },
 ];
 

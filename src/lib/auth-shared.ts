@@ -62,9 +62,16 @@ export function getDashboardHref(role: UserRole): string {
 
 export const PATIENT_APPOINTMENTS_HREF = "/dashboard/patient/appointments";
 
-/** Patients manage bookings in their dashboard; other roles have a separate route. */
+/**
+ * Appointments menu destination for each role:
+ * - patients manage bookings at `/dashboard/patient/appointments`
+ * - operators work the patient queue at `/dashboard/operator/patients`
+ * - admins have no separate appointments list; they land on the admin overview
+ */
 export function getAppointmentsHref(role: UserRole): string {
-  return role === "user" ? PATIENT_APPOINTMENTS_HREF : "/appointments";
+  if (role === "operator") return "/dashboard/operator/patients";
+  if (role === "admin") return "/dashboard/admin";
+  return PATIENT_APPOINTMENTS_HREF;
 }
 
 export function getInitials(name: string): string {

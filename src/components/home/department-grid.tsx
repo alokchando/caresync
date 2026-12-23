@@ -1,75 +1,19 @@
 import Link from "next/link";
-import {
-  ArrowUpRightIcon,
-  BabyIcon,
-  BoneIcon,
-  BrainIcon,
-  HeartPulseIcon,
-  SparklesIcon,
-  StethoscopeIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 
+import {
+  DEPARTMENT_DETAILS,
+  HOME_DEPARTMENT_NAMES,
+  type DepartmentSummary,
+} from "@/lib/care-directory";
 import { buildSpecialistsHref } from "@/lib/specialists";
 import { cn } from "@/lib/utils";
 
-type DepartmentCard = {
-  name: string;
-  description: string;
-  icon: LucideIcon;
-  iconClassName: string;
-};
-
-export const HOME_DEPARTMENTS: DepartmentCard[] = [
-  {
-    name: "Cardiology",
-    description:
-      "Heart rhythm, blood pressure, and preventive cardiac care from experienced cardiologists.",
-    icon: HeartPulseIcon,
-    iconClassName:
-      "bg-rose-500/10 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300",
-  },
-  {
-    name: "Neurology",
-    description:
-      "Evaluation and follow-up for migraine, epilepsy, stroke recovery, and nerve disorders.",
-    icon: BrainIcon,
-    iconClassName:
-      "bg-violet-500/10 text-violet-700 dark:bg-violet-400/10 dark:text-violet-300",
-  },
-  {
-    name: "Pediatrics",
-    description:
-      "Newborn, child, and adolescent health, growth checks, and vaccination schedules.",
-    icon: BabyIcon,
-    iconClassName:
-      "bg-sky-500/10 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
-  },
-  {
-    name: "Dermatology",
-    description:
-      "Evidence-based care for acne, eczema, psoriasis, skin infections, and hair loss.",
-    icon: SparklesIcon,
-    iconClassName:
-      "bg-amber-500/10 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
-  },
-  {
-    name: "Orthopedics",
-    description:
-      "Bone, joint, and spine care, including sports injuries, arthritis, and fracture recovery.",
-    icon: BoneIcon,
-    iconClassName:
-      "bg-orange-500/10 text-orange-700 dark:bg-orange-400/10 dark:text-orange-300",
-  },
-  {
-    name: "General Medicine",
-    description:
-      "Everyday illness, chronic condition management, and routine health checkups.",
-    icon: StethoscopeIcon,
-    iconClassName:
-      "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
-  },
-];
+export const HOME_DEPARTMENTS: DepartmentSummary[] =
+  HOME_DEPARTMENT_NAMES.map((name) => ({
+    name,
+    ...DEPARTMENT_DETAILS[name],
+  }));
 
 export function DepartmentGrid() {
   return (

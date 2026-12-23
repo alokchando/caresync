@@ -78,6 +78,8 @@ src/
     page.tsx            Home page: animated hero with specialty/city search + care highlights
     specialists/page.tsx  Specialist directory with filters, sorting, pagination, wishlist
     specialists/[id]/page.tsx  Specialist profile, live slots, and Reserve flow
+    clinics/page.tsx    All 12 care departments + partner centers linking to filtered search
+    how-it-works/page.tsx  Four-step care workflow, patient care tools, and sign-up CTA
     about/page.tsx      Company vision, mission, advisory board, partners, and clinical standards
     contact/page.tsx    Support hotlines, emergency info, contact form, and embedded office map
     ai-assistant/page.tsx  Authenticated AI symptom triage chat
@@ -176,6 +178,7 @@ src/
     auth-validation.ts  Form validators (email, name, password, avatar URL)
     auth-errors.ts      Safe mappings for auth and OAuth callback errors
     navigation.ts       Shared nav links + active-route helper
+    care-directory.ts   Shared 12-department metadata, home grid selection, and partner centers
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
     analytics.ts        Operator and admin analytics fetchers, response parsers, and metric types
@@ -241,7 +244,7 @@ Available helpers: `apiClient.get`, `post`, `put`, `patch`, `delete`, and `reque
 - **Mobile:** below the `xl` breakpoint, the links and account actions move into a right-side shadcn Sheet.
 - **Footer:** Explore links, session-aware Account links, an X profile link, and the medical disclaimer.
 
-Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Nav destinations (`/clinics`, `/how-it-works`, `/appointments`) are defined in `src/lib/navigation.ts` and the layout components; those pages are built separately. Patient appointments are implemented at `/dashboard/patient/appointments`, and the patient dashboard at `/dashboard/patient` includes payment history (with PDF invoices) and saved specialists tabs; patient-facing Appointments links point there. `/login`, `/register`, `/auth/callback`, `/dashboard`, `/dashboard/*`, `/ai-assistant`, `/profile`, and the specialist/payment flows are implemented.
+Session state is hydrated in the browser by `SessionProvider` from `GET /api/auth/session` on this app (see [Session hydration and route guards](#session-hydration-and-route-guards)). The route handler forwards the visitor's cookie to the Express API's `GET /api/auth/get-session`; the API is never called directly for read-only session hydration. If the API is unreachable, the session enters an `error` state and guards offer a retry instead of treating the visitor as logged out. The `role` value is read from the Better Auth user object, so make sure the server exposes it as an additional user field. Primary nav destinations (`/`, `/specialists`, `/clinics`, `/how-it-works`, `/ai-assistant`) come from `NAV_LINKS` in `src/lib/navigation.ts` and are shared by the desktop navbar, mobile sheet, and footer. The **Appointments** account link is resolved by `getAppointmentsHref(role)` in `src/lib/auth-shared.ts`: patients go to `/dashboard/patient/appointments`, operators to the patient queue at `/dashboard/operator/patients`, and admins to `/dashboard/admin`. Patient payment history (with PDF invoices) and saved specialists live on the patient dashboard at `/dashboard/patient`. `/login`, `/register`, `/auth/callback`, `/dashboard`, `/dashboard/*`, `/ai-assistant`, `/profile`, `/clinics`, `/how-it-works`, and the specialist/payment flows are implemented.
 
 ## Home hero
 
@@ -326,7 +329,7 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **Filters and pagination:** status filter pills (All, Pending, Confirmed, In progress, Completed, Cancelled) send the API's `status` filter; results are paginated server-side (`page`/`limit`, 8 per page) with Previous/Next and numbered page controls. A refresh button reloads the current view.
 - **Cancel pending bookings:** a **Cancel appointment** button appears only for `pending` bookings. Clicking it opens an inline confirmation panel (focus moves to **Keep appointment**; Escape dismisses it; no browser `confirm()` dialog) describing the doctor, date, and time that will be released. Confirming calls `PATCH /api/appointments/:id/status` with `{ status: "cancelled" }`. On success the card updates in place (or leaves the Pending filter and adjusts pagination), the slot is released by the backend, and a Sonner toast confirms. Conflict/not-found errors toast and refresh the list; network errors keep the panel open for retry.
 - **States and errors:** loading skeletons, an error card with retry/support actions, status-specific empty states (with a reset-to-All action when filtered), and 401 handling that clears the client session and redirects to `/login?next=/dashboard/patient/appointments`.
-- **Navigation:** patient-facing Appointments links (user menu, mobile nav, footer, and the patient dashboard quick links) route to `/dashboard/patient/appointments` via `getAppointmentsHref(role)` in `src/lib/auth-shared.ts`; other roles resolve to `/appointments`.
+- **Navigation:** the Appointments link in the user menu, mobile nav, and footer calls `getAppointmentsHref(role)` in `src/lib/auth-shared.ts` — patients go to `/dashboard/patient/appointments`, operators to `/dashboard/operator/patients`, and admins to `/dashboard/admin`. The patient dashboard quick link also points to `/dashboard/patient/appointments`.
 
 ## Operator consultation slots (`/dashboard/operator/slots`)
 
@@ -408,8 +411,24 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 
 - **Vision & mission:** two highlighted statements with concrete pillars and commitments around connected care, informed choices, verified profiles, transparent fees, and secure records.
 - **Advisory board:** six advisor cards with specialty, credentials, focus area, and contribution, plus a note that advisors guide platform quality and do not give individual medical advice.
-- **Partner centers:** six partner hospitals/clinics across Bangladeshi cities with focus areas, descriptions, and links to filtered specialist searches for that city.
+- **Partner centers:** six partner hospitals/clinics across Bangladeshi cities (shared with `/clinics` via `src/lib/care-directory.ts`) with focus areas, descriptions, and links to filtered specialist searches for that city.
 - **Clinical standards:** six numbered standards covering verified profiles, evidence-informed AI triage, emergency escalation, transparent fees and secure payments, privacy/access, and continuous quality review, plus an emergency-care notice and CTA to `/specialists` and `/ai-assistant`.
+
+## Clinics and departments (`/clinics`)
+
+`src/app/clinics/page.tsx` is a public server-rendered directory backed by shared data in `src/lib/care-directory.ts`:
+
+- **Departments:** all 12 departments from `DEPARTMENTS` in `src/lib/doctors.ts` — Cardiology, Dermatology, Endocrinology, Gastroenterology, General Medicine, Neurology, Obstetrics & Gynecology, Ophthalmology, Orthopedics, Pediatrics, Psychiatry, and Pulmonology — each with an icon, description, and link to a filtered specialist search via `buildSpecialistsHref()`.
+- **Partner centers:** the six partner hospitals, clinics, and diagnostic centers shared with `/about`, with focus areas and links to specialist searches for each city.
+- **Hero and CTA:** counts derived from the directory data (departments, partner centers, partner cities), anchor links to departments and partner centers, and CTAs to `/specialists` and `/ai-assistant`.
+
+## How it works (`/how-it-works`)
+
+`src/app/how-it-works/page.tsx` is a public server-rendered page that reuses existing components and links to existing care routes:
+
+- **Four steps:** the shared `CareWorkflow` section (Find Doctor → Pick Slot → Instant Payment → Get Consultation), also shown on the home page.
+- **Care tools:** four cards linking to `/specialists` (search and compare verified specialists), `/dashboard/patient/appointments` (appointments and pending cancellations), `/dashboard/patient` (payment history and PDF invoices), and `/ai-assistant` (AI symptom guidance). Dashboard links ask the visitor to sign in first.
+- **CTA:** links to `/specialists` and `/register`.
 
 ## AI Health Assistant (`/ai-assistant`)
 
@@ -422,7 +441,7 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 
 ## Departments and featured doctors
 
-Below the hero, `DepartmentGrid` renders six department cards — Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, and General Medicine — each linking to `/specialists?q=<department>&city=`.
+Below the hero, `DepartmentGrid` renders six highlighted department cards from `src/lib/care-directory.ts` — Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, and General Medicine — each linking to `/specialists?q=<department>&city=`. The full set of 12 departments (with descriptions and icons) is available on `/clinics`.
 
 `FeaturedDoctors` is a client component that calls `fetchFeaturedVerifiedDoctors()` in `src/lib/doctors.ts`. It requests `GET /api/doctors?verified=true&sort=experience_desc&limit=50` through `apiClient` and keeps doctors whose `verified` is `true` and `badge` is `"featured"`. The section shows skeleton cards while loading, a retry state when the API is unavailable, an empty state when no doctor is featured, and doctor cards with avatar, specialization, department, location, experience, fee, and links to matching specialist search results.
 

@@ -58,7 +58,7 @@ export function CareWorkflow() {
     <section
       id="how-it-works"
       aria-labelledby="care-workflow-title"
-      className="border-t border-border/60"
+      className="scroll-mt-20 border-t border-border/60"
     >
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
         <div className="max-w-2xl">
