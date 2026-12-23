@@ -4,13 +4,13 @@ import Link from "next/link";
 import {
   ActivityIcon,
   ArrowRightIcon,
+  BarChart3Icon,
   CalendarCheckIcon,
   CalendarDaysIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   HeartPulseIcon,
   HomeIcon,
-  MessageCircleIcon,
   ShieldCheckIcon,
   StethoscopeIcon,
   UsersIcon,
@@ -90,10 +90,11 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
         href: "/dashboard/operator/slots",
       },
       {
-        icon: MessageCircleIcon,
-        title: "Patient support",
+        icon: BarChart3Icon,
+        title: "Practice analytics",
         description:
-          "Help patients find the right specialist and resolve booking questions quickly.",
+          "Track paid revenue, monthly appointment volume, visit completion, and your patient rating.",
+        href: "/dashboard/operator/analytics",
       },
       {
         icon: ClipboardCheckIcon,

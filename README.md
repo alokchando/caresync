@@ -65,6 +65,7 @@ src/
     dashboard/operator/page.tsx  Operator dashboard (role: operator)
     dashboard/operator/slots/page.tsx  Operator slot manager: create/edit/delete slots (role: operator)
     dashboard/operator/patients/page.tsx  Operator patient queue with chart sheet, status progression, notes & prescription
+    dashboard/operator/analytics/page.tsx  Operator analytics: revenue, monthly volume, rating, completion charts
     dashboard/admin/page.tsx     Admin dashboard (role: admin)
   components/
     auth/
@@ -110,6 +111,7 @@ src/
       operator-slots.tsx     Operator slot list, create/edit form, delete confirmation, 409 overlap toast
       operator-patients.tsx  Operator patient queue, filters, pagination, chart sheet launcher
       patient-chart-sheet.tsx  Chart sheet: symptoms, history, status progression, notes & prescription form
+      operator-analytics.tsx  Operator analytics KPI cards with Recharts volume, rating, and outcomes charts
     profile/
       profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
@@ -302,6 +304,16 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **Digital prescription & notes:** the form validates length against the 2,000-character limit, saves clinical fields without changing status (`PATCH` with `notes`/`prescription` only), and disables editing for cancelled visits while allowing corrections on completed ones.
 - **Navigation:** the operator dashboard's **Patient queue** highlight card links to `/dashboard/operator/patients`.
 
+## Operator analytics (`/dashboard/operator/analytics`)
+
+`src/app/dashboard/operator/analytics/page.tsx` wraps `OperatorAnalyticsView` (`src/components/operator/operator-analytics.tsx`) in `AuthGuard` + `RoleGuard` for the operator role. It fetches `GET /api/analytics/operator` through `src/lib/analytics.ts`.
+
+- **KPI cards:** total paid revenue (with paid invoice count), current-month appointment volume, average rating (with star display and rating count, or an empty "No ratings yet" state), and completed visits with completion rate.
+- **Charts (Recharts):** an appointment volume bar chart comparing this month (UTC `month`) with all-time visits, a radial patient-rating gauge scaled 0–5, and a visit outcomes donut comparing completed vs. not completed appointments.
+- **Revenue summary:** highlights all-time paid revenue, paid invoices, average revenue per paid invoice, and completion rate, with currency and reporting month from the API.
+- **States:** loading skeletons, error retry card with contact support, refresh action, and 401 handling (clears the session and redirects to `/login?next=/dashboard/operator/analytics`).
+- **Navigation:** the operator dashboard's **Practice analytics** highlight card links to `/dashboard/operator/analytics`.
+
 ## Profile (`/profile`)
 
 `src/app/profile/page.tsx` wraps `ProfileEditor` (`src/components/profile/profile-editor.tsx`) in `AuthGuard`. The editor loads the full user profile from `GET /api/auth/me` and saves changes with `PATCH /api/auth/profile` (`{ name, bio, phone, avatarUrl }`) through `src/lib/profile.ts`.
@@ -409,7 +421,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ### Dashboard routes and `?next=`
 
-`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots` and the patient queue at `/dashboard/operator/patients`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`, the patient queue at `/dashboard/operator/patients`, and practice analytics at `/dashboard/operator/analytics`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
 
 - `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
 - `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.
