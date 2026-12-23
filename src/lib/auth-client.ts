@@ -4,19 +4,18 @@ import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { useSession } from "@/components/auth/session-provider";
-import { API_BASE_URL } from "@/lib/api-client";
 
 /**
  * Better Auth browser client. Auth actions (`signIn`, `signUp`, `signOut`)
- * go directly to the Express API (`/api/auth/*`) with the session cookie
- * attached. Read-only session hydration for the UI goes through the
+ * go to same-origin relative `/api/auth/*`, proxied by the Next.js rewrite to
+ * the Express API, with `credentials: "include"` so the session cookie is
+ * first-party. Read-only session hydration for the UI goes through the
  * same-origin `/api/auth/session` route via `SessionProvider` / `useAuth()`.
  *
  * `inferAdditionalFields` mirrors the server's custom `role` user field so
  * `signUp.email` and related helpers are typed.
  */
 export const authClient = createAuthClient({
-  baseURL: API_BASE_URL,
   fetchOptions: {
     credentials: "include",
   },

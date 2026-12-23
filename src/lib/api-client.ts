@@ -1,13 +1,12 @@
 /**
  * Typed fetch wrapper for the CareSync Express API.
  *
- * Every request is sent with `credentials: "include"` so the Better Auth
- * session cookie travels with cross-origin calls to the API server.
+ * Requests go to same-origin relative `/api` paths, which Next.js rewrites to
+ * the Express backend. `credentials: "include"` keeps the Better Auth session
+ * cookie first-party on every request.
  */
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/+$/, "");
+export const API_BASE_URL = "/api";
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -60,9 +59,15 @@ function isPassthroughBody(body: unknown): body is BodyInit {
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
-  const url = /^https?:\/\//i.test(path)
-    ? path
-    : `${API_BASE_URL}/${path.replace(/^\/+/, "")}`;
+  let url: string;
+  if (/^https?:\/\//i.test(path)) {
+    url = path;
+  } else {
+    const relative = path.replace(/^\/+/, "");
+    url = relative.startsWith("api/")
+      ? `/${relative}`
+      : `${API_BASE_URL}/${relative}`;
+  }
 
   if (!query) return url;
 
