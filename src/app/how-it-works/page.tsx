@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   BotIcon,
-  CalendarDaysIcon,
-  CreditCardIcon,
+  CheckCircle2Icon,
+  HeartHandshakeIcon,
   StethoscopeIcon,
   UserPlusIcon,
   WorkflowIcon,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { CareWorkflow } from "@/components/home/care-workflow";
+import { FaqAccordion, type FaqItem } from "@/components/how-it-works/faq-accordion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -22,55 +22,113 @@ export const metadata: Metadata = {
     "See how CareSync takes you from finding a verified specialist and booking a slot to secure payment and follow-up, with appointments, invoices, and AI guidance in one account.",
 };
 
-type CareTool = {
-  title: string;
-  description: string;
-  href: string;
-  linkLabel: string;
+type BenefitGroup = {
+  audience: string;
+  eyebrow: string;
+  summary: string;
   icon: LucideIcon;
   iconClassName: string;
+  benefits: {
+    title: string;
+    description: string;
+  }[];
 };
 
-const PATIENT_TOOLS: CareTool[] = [
+const BENEFIT_GROUPS: BenefitGroup[] = [
   {
-    title: "Find a verified specialist",
-    description:
-      "Search by care department and city, compare experience and consultation fees, and open full profiles before booking.",
-    href: "/specialists",
-    linkLabel: "Browse specialists",
-    icon: StethoscopeIcon,
+    audience: "For patients",
+    eyebrow: "Patients",
+    summary:
+      "Clear choices and fewer loose ends from the first search to the follow-up visit.",
+    icon: HeartHandshakeIcon,
     iconClassName:
       "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+    benefits: [
+      {
+        title: "Compare specialists with confidence",
+        description:
+          "Search by department and city, review experience and consultation fees, and see verified credentials before you book.",
+      },
+      {
+        title: "Book and pay in a few steps",
+        description:
+          "Pick an open slot, complete secure checkout with Stripe, and get instant confirmation as soon as payment succeeds.",
+      },
+      {
+        title: "Keep every visit organized",
+        description:
+          "Track upcoming and past appointments, review payment history, and download PDF invoices from your patient dashboard.",
+      },
+      {
+        title: "Get guidance when you're unsure",
+        description:
+          "Save specialists to your wishlist and ask the AI Health Assistant for general, non-medical guidance on which department fits.",
+      },
+    ],
   },
   {
-    title: "Track and manage appointments",
-    description:
-      "See upcoming and past visits, check their status, cancel a pending booking, and book again with the same specialist.",
-    href: "/dashboard/patient/appointments",
-    linkLabel: "Open appointments",
-    icon: CalendarDaysIcon,
-    iconClassName:
-      "bg-teal-500/10 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300",
-  },
-  {
-    title: "Payments and invoices",
-    description:
-      "Review payment status and booking references, and download PDF invoices for paid consultations from your patient dashboard.",
-    href: "/dashboard/patient",
-    linkLabel: "View payment history",
-    icon: CreditCardIcon,
+    audience: "For doctors",
+    eyebrow: "Doctors",
+    summary:
+      "A straightforward way to reach patients, manage your schedule, and keep bookings committed.",
+    icon: StethoscopeIcon,
     iconClassName:
       "bg-sky-500/10 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
+    benefits: [
+      {
+        title: "Reach patients looking for your care",
+        description:
+          "Your profile appears in department and city searches when patients are comparing specialists for their needs.",
+      },
+      {
+        title: "Control your consultation schedule",
+        description:
+          "Publish available slots with fees and consultation details, and manage bookings from your operator workspace.",
+      },
+      {
+        title: "Reduce no-shows with upfront payment",
+        description:
+          "Appointments are confirmed after secure online payment, so your schedule reflects patients who are ready to attend.",
+      },
+      {
+        title: "Credentials reviewed before listing",
+        description:
+          "The CareSync admin team reviews profiles and credentials before they appear in search, keeping patient trust high.",
+      },
+    ],
+  },
+];
+
+const FAQ_ITEMS: FaqItem[] = [
+  {
+    question: "How do I book a consultation?",
+    answer:
+      "Find a specialist in the department and city you need, open their profile, and choose an available slot. After you complete payment through Stripe Checkout, your appointment is confirmed and appears in your patient dashboard.",
   },
   {
-    title: "Ask the AI Health Assistant",
-    description:
-      "Describe your symptoms for general guidance on the right department. It never diagnoses or prescribes, and points emergencies to urgent care.",
-    href: "/ai-assistant",
-    linkLabel: "Ask the assistant",
-    icon: BotIcon,
-    iconClassName:
-      "bg-violet-500/10 text-violet-700 dark:bg-violet-400/10 dark:text-violet-300",
+    question: "When is my appointment confirmed?",
+    answer:
+      "Your slot is reserved while you are in checkout and is confirmed as soon as the payment succeeds. If you leave checkout without paying, you can return to the appointment and complete payment while the slot is still available.",
+  },
+  {
+    question: "Can I cancel a pending appointment?",
+    answer:
+      "Yes. You can cancel a pending booking from your patient dashboard, which releases the slot. For paid or confirmed visits, contact the clinic or CareSync support to discuss changes to your appointment.",
+  },
+  {
+    question: "Are the doctors verified?",
+    answer:
+      "Specialist profiles are reviewed by the CareSync admin team before they appear in the directory. You can also filter search results to show verified doctors only.",
+  },
+  {
+    question: "Does the AI Health Assistant give medical advice?",
+    answer:
+      "No. The AI Health Assistant offers general, non-medical guidance on which department may fit your symptoms and suggests matching specialists. It never diagnoses or prescribes. For emergencies, contact your local emergency services.",
+  },
+  {
+    question: "How do I join CareSync as a doctor?",
+    answer:
+      "Register for an operator account and add your professional details to your profile. The CareSync team reviews submitted credentials and practitioner information before a specialist listing is approved.",
   },
 ];
 
@@ -80,7 +138,7 @@ export default function HowItWorksPage() {
       {/* Hero */}
       <section
         aria-labelledby="how-it-works-title"
-        className="relative isolate overflow-hidden bg-gradient-to-b from-emerald-50/80 via-background to-background dark:from-emerald-950/25 dark:via-background dark:to-background"
+        className="relative isolate overflow-hidden border-b border-border/60 bg-gradient-to-b from-emerald-50/80 via-background to-background dark:from-emerald-950/25 dark:via-background dark:to-background"
       >
         <div
           aria-hidden="true"
@@ -100,13 +158,13 @@ export default function HowItWorksPage() {
               id="how-it-works-title"
               className="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-5xl"
             >
-              From first search to follow-up, one clear path
+              From first search to consultation in one clear path
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              CareSync connects specialist discovery, booking, secure payment,
-              and your visit records in one place. Here is what to expect at
-              every step — whether you are booking your first visit or managing
-              ongoing care.
+              CareSync brings specialist discovery, slot booking, secure payment,
+              and your visit records together in one place. See what happens at
+              each step, what patients and doctors get, and answers to common
+              questions before you book.
             </p>
           </div>
 
@@ -116,7 +174,8 @@ export default function HowItWorksPage() {
           >
             {[
               { href: "#how-it-works", label: "Four simple steps" },
-              { href: "#care-tools", label: "Your care tools" },
+              { href: "#benefits", label: "Benefits" },
+              { href: "#faq", label: "FAQ" },
               { href: "#get-started", label: "Get started" },
             ].map((item) => (
               <a
@@ -131,76 +190,125 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
+      {/* Four-step workflow */}
       <CareWorkflow />
 
-      {/* Patient care tools */}
+      {/* Patient and doctor benefits */}
       <section
-        id="care-tools"
-        aria-labelledby="care-tools-title"
+        id="benefits"
+        aria-labelledby="benefits-title"
         className="scroll-mt-20 border-t border-border/60 bg-muted/20"
       >
         <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
-              Your care tools
+              Benefits
             </p>
             <h2
-              id="care-tools-title"
+              id="benefits-title"
               className="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
             >
-              Everything after the visit, in one account
+              Built for patients and doctors alike
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Search is open to everyone. Dashboard tools ask you to sign in
-              first, then keep your appointments, payments, and guidance
-              together.
+              Fewer phone calls and no-shows for clinics, and a clearer care
+              journey for patients — all with appointments, payments, and
+              records kept in one account.
             </p>
           </div>
 
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-            {PATIENT_TOOLS.map(
+          <div className="mt-8 grid gap-4 lg:grid-cols-2">
+            {BENEFIT_GROUPS.map(
               ({
-                title,
-                description,
-                href,
-                linkLabel,
+                audience,
+                eyebrow,
+                summary,
+                benefits,
                 icon: Icon,
                 iconClassName,
               }) => (
-                <li key={title}>
-                  <Link
-                    href={href}
-                    className="group flex h-full flex-col rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-600/30 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-6"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "flex size-11 items-center justify-center rounded-xl",
-                          iconClassName,
-                        )}
-                      >
-                        <Icon className="size-5" />
-                      </span>
-                      <ArrowUpRightIcon
-                        aria-hidden="true"
-                        className="size-4 text-muted-foreground transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400"
-                      />
-                    </div>
-                    <h3 className="mt-4 text-base font-semibold tracking-tight">
-                      {title}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                      {description}
-                    </p>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                      {linkLabel}
+                <article
+                  key={audience}
+                  aria-labelledby={`benefits-${eyebrow.toLowerCase()}`}
+                  className="flex h-full flex-col rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-600/30 hover:shadow-md sm:p-6"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex size-11 shrink-0 items-center justify-center rounded-xl",
+                        iconClassName,
+                      )}
+                    >
+                      <Icon className="size-5" />
                     </span>
-                  </Link>
-                </li>
+                    <div>
+                      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        {eyebrow}
+                      </p>
+                      <h3
+                        id={`benefits-${eyebrow.toLowerCase()}`}
+                        className="mt-0.5 text-lg font-semibold tracking-tight"
+                      >
+                        {audience}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul className="mt-5 space-y-3.5">
+                    {benefits.map((benefit) => (
+                      <li key={benefit.title} className="flex gap-2.5">
+                        <CheckCircle2Icon
+                          aria-hidden="true"
+                          className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        />
+                        <div>
+                          <p className="text-sm font-medium">
+                            {benefit.title}
+                          </p>
+                          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                            {benefit.description}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
               ),
             )}
-          </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section
+        id="faq"
+        aria-labelledby="faq-title"
+        className="scroll-mt-20 border-t border-border/60"
+      >
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-12">
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+                FAQ
+              </p>
+              <h2
+                id="faq-title"
+                className="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
+              >
+                Common questions, answered
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Quick answers about booking, payment, verification, and where
+                to get help if you are unsure what care you need.
+              </p>
+            </div>
+
+            <FaqAccordion items={FAQ_ITEMS} />
+          </div>
         </div>
       </section>
 
@@ -208,7 +316,7 @@ export default function HowItWorksPage() {
       <section
         id="get-started"
         aria-labelledby="how-it-works-cta-title"
-        className="scroll-mt-20 border-t border-border/60"
+        className="scroll-mt-20 border-t border-border/60 bg-muted/20"
       >
         <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
           <div className="flex flex-col gap-5 rounded-2xl border border-border/70 bg-card p-6 text-card-foreground shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-7">
@@ -224,12 +332,12 @@ export default function HowItWorksPage() {
                   id="how-it-works-cta-title"
                   className="text-lg font-semibold tracking-tight"
                 >
-                  Ready to book your visit?
+                  Ready to find the right specialist?
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  Find a verified specialist and choose a time that works, or
-                  create a free account to manage appointments and payments in
-                  one place.
+                  Browse verified doctors by department and city and pick a
+                  slot that suits you, or ask the AI Health Assistant for
+                  general guidance on where to start.
                 </p>
               </div>
             </div>
@@ -241,7 +349,10 @@ export default function HowItWorksPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-10 px-4">
-                <Link href="/register">Create an account</Link>
+                <Link href="/ai-assistant">
+                  <BotIcon aria-hidden="true" />
+                  AI Health Assistant
+                </Link>
               </Button>
             </div>
           </div>

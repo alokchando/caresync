@@ -128,7 +128,7 @@ export default function ClinicsPage() {
               ({ name, description, icon: Icon, iconClassName }) => (
                 <li key={name}>
                   <Link
-                    href={buildSpecialistsHref({ specialty: name })}
+                    href={`/specialists?department=${encodeURIComponent(name)}`}
                     className="group flex h-full flex-col rounded-2xl border border-border/70 bg-card p-5 text-card-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-600/30 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <div className="flex items-start justify-between gap-3">
