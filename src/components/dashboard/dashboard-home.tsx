@@ -13,7 +13,6 @@ import {
   HomeIcon,
   ShieldCheckIcon,
   StethoscopeIcon,
-  UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -113,10 +112,11 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
     iconWrapClass: "bg-primary/10 text-primary",
     highlights: [
       {
-        icon: UsersIcon,
-        title: "User & role management",
+        icon: StethoscopeIcon,
+        title: "Doctor moderation",
         description:
-          "Review accounts, approve operators, and keep role-based access tidy.",
+          "Inspect credentials, approve or reject doctor profiles, assign badges, suspend access, and update linked account roles.",
+        href: "/dashboard/admin/doctors",
       },
       {
         icon: ActivityIcon,

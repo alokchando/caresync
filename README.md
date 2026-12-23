@@ -67,6 +67,7 @@ src/
     dashboard/operator/patients/page.tsx  Operator patient queue with chart sheet, status progression, notes & prescription
     dashboard/operator/analytics/page.tsx  Operator analytics: revenue, monthly volume, rating, completion charts
     dashboard/admin/page.tsx     Admin dashboard (role: admin)
+    dashboard/admin/doctors/page.tsx  Admin doctor moderation: credentials, approve/reject, badges, suspension, roles
   components/
     auth/
       auth-shell.tsx    Split layout: emerald intro panel + form column
@@ -112,6 +113,10 @@ src/
       operator-patients.tsx  Operator patient queue, filters, pagination, chart sheet launcher
       patient-chart-sheet.tsx  Chart sheet: symptoms, history, status progression, notes & prescription form
       operator-analytics.tsx  Operator analytics KPI cards with Recharts volume, rating, and outcomes charts
+    admin/
+      doctor-badges.tsx      Verification, verified, badge, and suspension status chips
+      admin-doctors.tsx      Admin doctor directory with filters, search, pagination, and review sheet launcher
+      doctor-moderation-sheet.tsx  Review sheet: credentials, approve/reject, badges, suspension, and account role
     profile/
       profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
@@ -135,6 +140,7 @@ src/
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
+    admin-doctors.ts    Admin doctor moderation + linked user role API helpers and types
     slots.ts            Slot types, query helpers, operator CRUD fetchers, and live availability
     appointments.ts     Appointment booking, listing, cancellation helpers + status types
     payments.ts         Stripe Checkout, payment outcome/status, and payment history helpers
@@ -314,6 +320,20 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **States:** loading skeletons, error retry card with contact support, refresh action, and 401 handling (clears the session and redirects to `/login?next=/dashboard/operator/analytics`).
 - **Navigation:** the operator dashboard's **Practice analytics** highlight card links to `/dashboard/operator/analytics`.
 
+## Admin doctor management (`/dashboard/admin/doctors`)
+
+`src/app/dashboard/admin/doctors/page.tsx` wraps `AdminDoctors` (`src/components/admin/admin-doctors.tsx`) in `AuthGuard` + `RoleGuard` for the admin role. All requests go through `src/lib/admin-doctors.ts`.
+
+- **Directory:** `GET /api/admin/doctors` with status filter pills (All, Pending review, Approved, Rejected), a **Suspended only** toggle, debounced `q` search, sort selector (`newest`, `experience_desc`, `fee_asc`, `fee_desc`, `name_asc`), refresh, and server-side pagination (`page`/`limit`, 8 per page). Loading skeletons, error retry card, filter-aware empty states, and 401 handling (clears the session and redirects to `/login?next=/dashboard/admin/doctors`) are included.
+- **Doctor cards:** show real profile fields only — avatar/initials, name, specialization/department, location, verification/verified/badge/suspended chips (`DoctorStatusBadges`), a qualifications preview, consultation fee, experience, languages, rejection/suspension reasons when present, and a **Review profile** button that opens the moderation sheet.
+- **Credential inspection:** the review sheet lists the doctor's `qualifications` (or an empty state when none are listed), bio, department, specialization, experience, fee, location, languages, and verification metadata (`verifiedAt`, `verifiedBy`, submission/update timestamps, rejection and suspension reasons).
+- **Approve / reject:** **Approve & verify** calls `PATCH /api/admin/doctors/:id/verify`. Rejecting uses an inline reason form (3–300 characters) calling `PATCH /api/admin/doctors/:id/reject`, and shows the existing rejection reason when a profile is already rejected.
+- **Verified badge:** the badge selector calls `PATCH /api/admin/doctors/:id/badge` with `featured`, `top-rated`, `rising-star`, or `null`. It is disabled until the doctor is verified; a `409 DOCTOR_NOT_VERIFIED` response refreshes the stale profile.
+- **Suspend / reactivate:** suspending requires an inline 3–300 character reason and calls `PATCH /api/admin/doctors/:id/suspend` with `{ suspended: true, reason }`; suspended profiles show their reason/timestamp and a **Reactivate doctor** action (`{ suspended: false }`).
+- **Role management:** the review sheet shows the linked account `userId` and a **Set account role** selector (Patient, Operator, Admin) that calls `PATCH /api/admin/users/:userId/role`. Because the doctor profile does not include the account's current role, the form requires an explicit role choice; changing the signed-in admin's own account is disabled and `409 CANNOT_MODIFY_OWN_ROLE` is surfaced inline.
+- **State handling:** all mutations show Sonner toasts, lock the sheet closed while pending, handle 404/`DOCTOR_NOT_FOUND` by closing the sheet and refreshing the list, and keep filtered lists consistent when a moderation change removes a doctor from the active filter.
+- **Navigation:** the admin dashboard's **Doctor moderation** highlight card links to `/dashboard/admin/doctors`.
+
 ## Profile (`/profile`)
 
 `src/app/profile/page.tsx` wraps `ProfileEditor` (`src/components/profile/profile-editor.tsx`) in `AuthGuard`. The editor loads the full user profile from `GET /api/auth/me` and saves changes with `PATCH /api/auth/profile` (`{ name, bio, phone, avatarUrl }`) through `src/lib/profile.ts`.
@@ -421,7 +441,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ### Dashboard routes and `?next=`
 
-`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`, the patient queue at `/dashboard/operator/patients`, and practice analytics at `/dashboard/operator/analytics`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`, the patient queue at `/dashboard/operator/patients`, and practice analytics at `/dashboard/operator/analytics`; `/dashboard/admin` is a role-specific welcome panel (`DashboardHome`) linking to doctor management at `/dashboard/admin/doctors`. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
 
 - `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
 - `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.
