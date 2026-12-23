@@ -31,15 +31,17 @@ import {
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { status, refresh } = useAuth();
+  const { status, isPending, refresh } = useAuth();
   const loginHref = buildLoginHref(pathname);
+  const isLoading = isPending || status === "loading";
 
   useEffect(() => {
-    if (status !== "unauthenticated") return;
+    // Never redirect while the initial session hydration is still in flight.
+    if (isLoading || status !== "unauthenticated") return;
 
     const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     router.replace(buildLoginHref(currentPath));
-  }, [router, status]);
+  }, [isLoading, router, status]);
 
   if (status === "authenticated") {
     return <>{children}</>;

@@ -92,7 +92,7 @@ async function fetchSessionValue(signal: AbortSignal): Promise<FetchOutcome> {
   try {
     const response = await fetch("/api/auth/session", {
       method: "GET",
-      credentials: "same-origin",
+      credentials: "include",
       cache: "no-store",
       headers: { Accept: "application/json" },
       signal,

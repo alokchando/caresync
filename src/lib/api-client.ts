@@ -11,7 +11,10 @@ export const API_BASE_URL = (
 
 type QueryValue = string | number | boolean | null | undefined;
 
-export type ApiRequestOptions = Omit<RequestInit, "body" | "method"> & {
+export type ApiRequestOptions = Omit<
+  RequestInit,
+  "body" | "method" | "credentials"
+> & {
   /** Serialized as URL search params; `null` and `undefined` entries are skipped. */
   query?: Record<string, QueryValue>;
   /** Plain objects are sent as JSON. FormData, Blob, string, etc. are passed through. */
@@ -78,7 +81,7 @@ export async function apiFetch<T>(
   path: string,
   options: ApiRequestOptions & { method?: string } = {},
 ): Promise<T> {
-  const { query, body, headers, credentials, cache, ...init } = options;
+  const { query, body, headers, cache, ...init } = options;
 
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
@@ -101,7 +104,7 @@ export async function apiFetch<T>(
       ...init,
       headers: requestHeaders,
       body: payload,
-      credentials: credentials ?? "include",
+      credentials: "include",
       cache: cache ?? "no-store",
     });
   } catch (error) {

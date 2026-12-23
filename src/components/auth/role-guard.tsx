@@ -52,20 +52,29 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
 function RoleGuardContent({ allowedRoles, children }: RoleGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, status, isPending } = useAuth();
   const notifiedForRef = useRef<string | null>(null);
+  const isSessionReady = status === "authenticated" && !isPending;
 
-  const isAllowed = Boolean(user && allowedRoles.includes(user.role));
-  const ownDashboardHref = user ? getDashboardHref(user.role) : null;
+  const isAllowed = Boolean(
+    isSessionReady && user && allowedRoles.includes(user.role),
+  );
+  const ownDashboardHref =
+    isSessionReady && user ? getDashboardHref(user.role) : null;
   const isOnOwnDashboard = Boolean(
     ownDashboardHref && normalizePathname(pathname) === ownDashboardHref,
   );
   const shouldRedirect = Boolean(
-    user && ownDashboardHref && !isAllowed && !isOnOwnDashboard,
+    isSessionReady &&
+      user &&
+      ownDashboardHref &&
+      !isAllowed &&
+      !isOnOwnDashboard,
   );
 
   useEffect(() => {
-    if (!user || !ownDashboardHref) return;
+    // Wait for session hydration before deciding to redirect to a dashboard.
+    if (!isSessionReady || !user || !ownDashboardHref) return;
 
     if (!shouldRedirect) {
       if (isAllowed) notifiedForRef.current = null;
@@ -81,10 +90,18 @@ function RoleGuardContent({ allowedRoles, children }: RoleGuardProps) {
     }
 
     router.replace(ownDashboardHref);
-  }, [isAllowed, ownDashboardHref, router, shouldRedirect, user]);
+  }, [
+    isAllowed,
+    isSessionReady,
+    ownDashboardHref,
+    router,
+    shouldRedirect,
+    user,
+  ]);
 
   // AuthGuard above handles unauthenticated, loading, and unavailable states.
-  if (!user) return null;
+  // Never make a role decision until hydration has completed.
+  if (!isSessionReady || !user) return null;
 
   if (isAllowed) {
     return <>{children}</>;
