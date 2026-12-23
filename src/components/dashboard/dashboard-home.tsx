@@ -11,7 +11,6 @@ import {
   ClipboardListIcon,
   HeartPulseIcon,
   HomeIcon,
-  ShieldCheckIcon,
   StethoscopeIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -112,6 +111,13 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
     iconWrapClass: "bg-primary/10 text-primary",
     highlights: [
       {
+        icon: BarChart3Icon,
+        title: "Platform overview",
+        description:
+          "Monitor revenue, accounts, booking activity, top specialties, and platform-wide outcomes.",
+        href: "/dashboard/admin",
+      },
+      {
         icon: StethoscopeIcon,
         title: "Doctor moderation",
         description:
@@ -120,15 +126,10 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
       },
       {
         icon: ActivityIcon,
-        title: "Clinic analytics",
+        title: "Transaction audit",
         description:
-          "Watch booking trends, slot utilization, and patient activity across departments.",
-      },
-      {
-        icon: ShieldCheckIcon,
-        title: "Platform oversight",
-        description:
-          "Review provider settings, audit access, and keep CareSync running smoothly.",
+          "Filter and review every payment across CareSync, search by booking reference or visit dates, and download paid invoices.",
+        href: "/dashboard/admin",
       },
     ],
   },

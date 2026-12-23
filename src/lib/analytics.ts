@@ -30,6 +30,43 @@ export type OperatorAnalytics = {
   month: string;
 };
 
+export type AdminTopSpecialty = {
+  department: string;
+  appointments: number;
+  completed: number;
+};
+
+export type AdminUsersByRole = {
+  user: number;
+  operator: number;
+  admin: number;
+};
+
+export type AdminAnalytics = {
+  /** All-time paid revenue in major currency units, rounded to 2 decimals. */
+  revenue: number;
+  /** Paid revenue for payments paid in the current UTC month (`YYYY-MM`). */
+  revenueThisMonth: number;
+  /** Number of paid payments counted in `revenue`. */
+  paidCount: number;
+  /** Total user accounts. */
+  users: number;
+  /** User accounts grouped by normalized role. */
+  usersByRole: AdminUsersByRole;
+  /** Appointments with status `pending`, `confirmed` or `in-progress`. */
+  activeBookings: number;
+  /** All appointments. */
+  totalAppointments: number;
+  /** Appointments with status `completed`. */
+  completedAppointments: number;
+  /** Most-booked doctor departments (max 5), by appointment count. */
+  topSpecialties: AdminTopSpecialty[];
+  /** Lowercase ISO currency code, e.g. `usd`. */
+  currency: string;
+  /** UTC month used for `revenueThisMonth` (`YYYY-MM`). */
+  month: string;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -84,4 +121,58 @@ export async function fetchOperatorAnalytics(
     signal,
   });
   return parseOperatorAnalytics(response);
+}
+
+function parseAdminTopSpecialties(value: unknown): AdminTopSpecialty[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Unexpected analytics response");
+  }
+
+  return value.map((entry) => {
+    if (!isRecord(entry)) {
+      throw new Error("Unexpected analytics response");
+    }
+
+    return {
+      department: asTrimmedString(entry.department) || "Unspecified",
+      appointments: readNonNegativeNumber(entry, "appointments"),
+      completed: readNonNegativeNumber(entry, "completed"),
+    };
+  });
+}
+
+function parseAdminAnalytics(value: unknown): AdminAnalytics {
+  if (!isRecord(value) || !isRecord(value.usersByRole)) {
+    throw new Error("Unexpected analytics response");
+  }
+
+  const roles = value.usersByRole;
+
+  return {
+    revenue: readNonNegativeNumber(value, "revenue"),
+    revenueThisMonth: readNonNegativeNumber(value, "revenueThisMonth"),
+    paidCount: readNonNegativeNumber(value, "paidCount"),
+    users: readNonNegativeNumber(value, "users"),
+    usersByRole: {
+      user: readNonNegativeNumber(roles, "user"),
+      operator: readNonNegativeNumber(roles, "operator"),
+      admin: readNonNegativeNumber(roles, "admin"),
+    },
+    activeBookings: readNonNegativeNumber(value, "activeBookings"),
+    totalAppointments: readNonNegativeNumber(value, "totalAppointments"),
+    completedAppointments: readNonNegativeNumber(value, "completedAppointments"),
+    topSpecialties: parseAdminTopSpecialties(value.topSpecialties),
+    currency: asTrimmedString(value.currency).toLowerCase() || "usd",
+    month: asTrimmedString(value.month),
+  };
+}
+
+/** Calls `GET /api/analytics/admin` (admin-only) for platform-wide metrics. */
+export async function fetchAdminAnalytics(
+  signal?: AbortSignal,
+): Promise<AdminAnalytics> {
+  const response = await apiClient.get<unknown>("/api/analytics/admin", {
+    signal,
+  });
+  return parseAdminAnalytics(response);
 }

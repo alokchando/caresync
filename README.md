@@ -2,17 +2,45 @@
 
 Web client for CareSync, built with Next.js (App Router), TypeScript, Tailwind CSS v4, and shadcn/ui. The Express API and MongoDB database live in a separate `caresync-server` repository.
 
-## Getting started
+## Live deployment
+
+- **Live app:** <https://caresync-client.vercel.app>
+- **API:** <https://caresync-server-beta.vercel.app> (configured through `NEXT_PUBLIC_API_URL` and `API_URL`; see the `caresync-server` repository for its own deployment and seed instructions)
+
+## Test credentials
+
+The seeded administrator account has access to `/dashboard/admin` and `/dashboard/admin/doctors`:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| `admin` | `admin@gmail.com` | `12345678` |
+
+The server must be seeded (or booted) so this account exists; the API repository documents additional seeded operator and patient accounts for local testing.
+
+## Setup guide
+
+### Prerequisites
+
+- Node.js 20+ and npm
+- A running CareSync API (`caresync-server`) with MongoDB. For local development, start the API on `http://localhost:5000` and seed its demo data so the test credentials above are available.
+
+### 1. Clone and install
 
 ```bash
+git clone https://github.com/alokchando/caresync.git
+cd caresync
 npm install
-cp .env.local.example .env.local
-npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+### 2. Configure environment variables
 
-### Environment variables
+```bash
+cp .env.local.example .env.local
+```
+
+Update `.env.local` with the URLs and keys for your environment:
+
+#### Environment variables
 
 | Variable              | Description                                                                                                                                           | Example                 |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
@@ -21,7 +49,15 @@ Open [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_APP_URL` | Public URL of this client app                                                                                                                         | `http://localhost:3000` |
 | `NEXT_PUBLIC_IMGBB_API_KEY` | Public ImgBB API key used by `/profile` to upload avatar images directly from the browser. Get a free key at [api.imgbb.com](https://api.imgbb.com/). | `your-imgbb-key` |
 
-Copy `.env.local.example` to `.env.local` and update the values. `.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them. `API_URL` stays on the Next.js server. `NEXT_PUBLIC_IMGBB_API_KEY` is a public upload key, so use a dedicated key rather than sharing a secret key.
+`.env.local` is git-ignored; only `NEXT_PUBLIC_*` values are exposed to the browser, so never put secrets in them. `API_URL` stays on the Next.js server. `NEXT_PUBLIC_IMGBB_API_KEY` is a public upload key, so use a dedicated key rather than sharing a secret key.
+
+### 3. Run locally
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000), then sign in at `/login` with `admin@gmail.com` / `12345678` to explore the admin overview and doctor moderation pages. For a production check, run `npm run build` followed by `npm run start`.
 
 ## Scripts
 
@@ -66,7 +102,7 @@ src/
     dashboard/operator/slots/page.tsx  Operator slot manager: create/edit/delete slots (role: operator)
     dashboard/operator/patients/page.tsx  Operator patient queue with chart sheet, status progression, notes & prescription
     dashboard/operator/analytics/page.tsx  Operator analytics: revenue, monthly volume, rating, completion charts
-    dashboard/admin/page.tsx     Admin dashboard (role: admin)
+    dashboard/admin/page.tsx     Admin overview: platform analytics + transaction audit table (role: admin)
     dashboard/admin/doctors/page.tsx  Admin doctor moderation: credentials, approve/reject, badges, suspension, roles
   components/
     auth/
@@ -86,7 +122,7 @@ src/
       patient-dashboard.tsx  Patient tabbed workspace: payment history + saved specialists
       payment-history.tsx    Server-paginated payment table with status filters and PDF invoices
       saved-specialists.tsx  Bookmarked doctor cards joined with doctor profiles, with remove action
-      dashboard-home.tsx  Role-specific welcome panel (operator/admin dashboards)
+      dashboard-home.tsx  Role-specific welcome panel (operator dashboard)
       dashboard-redirect.tsx  Client redirect for the shared /dashboard route
     home/
       care-workflow.tsx  Four-step care workflow (find, slot, payment, consultation)
@@ -114,6 +150,8 @@ src/
       patient-chart-sheet.tsx  Chart sheet: symptoms, history, status progression, notes & prescription form
       operator-analytics.tsx  Operator analytics KPI cards with Recharts volume, rating, and outcomes charts
     admin/
+      admin-overview.tsx     Admin platform analytics KPIs, top specialties and outcomes charts, transaction audit host
+      admin-transactions-table.tsx  Admin-wide transaction audit table with filters, pagination, and PDF invoices
       doctor-badges.tsx      Verification, verified, badge, and suspension status chips
       admin-doctors.tsx      Admin doctor directory with filters, search, pagination, and review sheet launcher
       doctor-moderation-sheet.tsx  Review sheet: credentials, approve/reject, badges, suspension, and account role
@@ -140,10 +178,12 @@ src/
     navigation.ts       Shared nav links + active-route helper
     specialists.ts      Specialty/city suggestions + buildSpecialistsHref()
     doctors.ts          Public doctor types + directory, detail, and featured fetchers
+    analytics.ts        Operator and admin analytics fetchers, response parsers, and metric types
     admin-doctors.ts    Admin doctor moderation + linked user role API helpers and types
     slots.ts            Slot types, query helpers, operator CRUD fetchers, and live availability
     appointments.ts     Appointment booking, listing, cancellation helpers + status types
-    payments.ts         Stripe Checkout, payment outcome/status, and payment history helpers
+    payments.ts         Stripe Checkout, payment outcome/status, payment history, and admin transaction helpers
+    invoice.ts          Client-side jsPDF invoice builder, formatting helpers, and PDF download
     triage.ts           AI triage request helper and normalized response types
     profile.ts          Profile API types, fetchers, and field validators
     imgbb.ts            ImgBB avatar upload helper + image file validation
@@ -320,6 +360,16 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **States:** loading skeletons, error retry card with contact support, refresh action, and 401 handling (clears the session and redirects to `/login?next=/dashboard/operator/analytics`).
 - **Navigation:** the operator dashboard's **Practice analytics** highlight card links to `/dashboard/operator/analytics`.
 
+## Admin overview and transaction audit (`/dashboard/admin`)
+
+`src/app/dashboard/admin/page.tsx` wraps `AdminOverview` (`src/components/admin/admin-overview.tsx`) in `AuthGuard` + `RoleGuard` for the admin role. It combines platform analytics from `GET /api/analytics/admin` (via `fetchAdminAnalytics()` in `src/lib/analytics.ts`) with a platform-wide transaction audit table from `GET /api/admin/transactions` (via `fetchAdminTransactions()` in `src/lib/payments.ts`).
+
+- **Platform metrics:** four KPI cards show all-time paid revenue with the paid invoice count, revenue for the current UTC month, total users with a patients/operators/admins breakdown, and active bookings with a completed-appointments progress bar and completion rate.
+- **Charts (Recharts):** a horizontal bar chart of the most-booked departments comparing total appointments with completed visits, and a booking-outcomes donut splitting completed, active, and other appointments with the completion rate in the center. Empty states appear when there is no booking data.
+- **Transaction audit table (`AdminTransactionsTable`):** admin-wide, server-paginated listing (`page`/`limit`, 10 per page) with columns for date/paid or created status, booking reference and transaction id, patient, specialist/clinic and visit schedule, amount, status badge, and a **Download PDF** action for paid rows powered by `downloadPaymentInvoice()`. Status pills (All, Paid, Pending, Failed, Cancelled, Expired), booking-reference search validated against `CS-XXXXXXXXXX`, visit-date range inputs (`fromDate`/`toDate` with client-side order validation), newest/oldest sorting, refresh, and clear-filters controls all query the server.
+- **States and errors:** loading skeletons, error retry cards addressing 400/403/500/network failures, filter-aware empty states, out-of-range page recovery, per-row PDF busy spinners, Sonner toasts, and 401 handling that clears the session and redirects to `/login?next=/dashboard/admin`.
+- **Navigation:** the admin overview header links to **Doctor moderation** (`/dashboard/admin/doctors`) and **CareSync home** (`/`). The overview page metadata sets `robots: { index: false, follow: false }`.
+
 ## Admin doctor management (`/dashboard/admin/doctors`)
 
 `src/app/dashboard/admin/doctors/page.tsx` wraps `AdminDoctors` (`src/components/admin/admin-doctors.tsx`) in `AuthGuard` + `RoleGuard` for the admin role. All requests go through `src/lib/admin-doctors.ts`.
@@ -332,7 +382,7 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **Suspend / reactivate:** suspending requires an inline 3–300 character reason and calls `PATCH /api/admin/doctors/:id/suspend` with `{ suspended: true, reason }`; suspended profiles show their reason/timestamp and a **Reactivate doctor** action (`{ suspended: false }`).
 - **Role management:** the review sheet shows the linked account `userId` and a **Set account role** selector (Patient, Operator, Admin) that calls `PATCH /api/admin/users/:userId/role`. Because the doctor profile does not include the account's current role, the form requires an explicit role choice; changing the signed-in admin's own account is disabled and `409 CANNOT_MODIFY_OWN_ROLE` is surfaced inline.
 - **State handling:** all mutations show Sonner toasts, lock the sheet closed while pending, handle 404/`DOCTOR_NOT_FOUND` by closing the sheet and refreshing the list, and keep filtered lists consistent when a moderation change removes a doctor from the active filter.
-- **Navigation:** the admin dashboard's **Doctor moderation** highlight card links to `/dashboard/admin/doctors`.
+- **Navigation:** the admin overview header links to **Doctor moderation** (`/dashboard/admin/doctors`), and the doctor management header links back to the overview at `/dashboard/admin`.
 
 ## Profile (`/profile`)
 
@@ -441,7 +491,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ### Dashboard routes and `?next=`
 
-`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`, the patient queue at `/dashboard/operator/patients`, and practice analytics at `/dashboard/operator/analytics`; `/dashboard/admin` is a role-specific welcome panel (`DashboardHome`) linking to doctor management at `/dashboard/admin/doctors`. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`, the patient queue at `/dashboard/operator/patients`, and practice analytics at `/dashboard/operator/analytics`; `/dashboard/admin` is the admin overview (`AdminOverview`) with platform analytics and the transaction audit table, linking to doctor moderation at `/dashboard/admin/doctors`. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
 
 - `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
 - `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.
@@ -451,7 +501,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ## Deployment
 
-The client is deployed to Vercel as its own project (`caresync-client`); the Express API is a separate Vercel project. `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL`, `API_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_IMGBB_API_KEY` in the Vercel project's environment variables before deploying.
+The client is deployed to Vercel as its own project (`caresync-client`) at <https://caresync-client.vercel.app>; the Express API is a separate Vercel project. `vercel.json` declares the Next.js framework preset. Set `NEXT_PUBLIC_API_URL`, `API_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_IMGBB_API_KEY` in the Vercel project's environment variables before deploying.
 
 ## Notes for contributors
 

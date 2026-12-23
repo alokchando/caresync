@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
+import { AdminOverview } from "@/components/admin/admin-overview";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { RoleGuard } from "@/components/auth/role-guard";
-import { DashboardHome } from "@/components/dashboard/dashboard-home";
 
 export const metadata: Metadata = {
-  title: "Admin dashboard",
+  title: "Admin overview",
   description:
-    "Your CareSync admin workspace for users, clinic analytics, and platform oversight.",
+    "Platform-wide CareSync analytics for administrators: revenue, users, bookings, top specialties, and transaction audit.",
   robots: { index: false, follow: false },
 };
 
@@ -15,7 +15,7 @@ export default function AdminDashboardPage() {
   return (
     <AuthGuard>
       <RoleGuard allowedRoles={["admin"]}>
-        <DashboardHome role="admin" />
+        <AdminOverview />
       </RoleGuard>
     </AuthGuard>
   );

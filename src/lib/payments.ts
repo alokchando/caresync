@@ -86,6 +86,24 @@ export type PaymentListParams = {
   limit?: number;
 };
 
+/** Server-validated booking reference format (`CS-` + 10 hex characters). */
+export const BOOKING_REF_PATTERN = /^CS-[A-F0-9]{10}$/i;
+
+export type AdminTransactionListParams = {
+  status?: PaymentStatus;
+  appointmentId?: string;
+  patientId?: string;
+  doctorId?: string;
+  bookingRef?: string;
+  /** Inclusive visit-date lower bound (`YYYY-MM-DD`). */
+  fromDate?: string;
+  /** Inclusive visit-date upper bound (`YYYY-MM-DD`). */
+  toDate?: string;
+  sort?: PaymentSort;
+  page?: number;
+  limit?: number;
+};
+
 /** Stripe appends `session_id` to the redirect URL; `bookingRef` is also accepted. */
 export type PaymentRef = {
   sessionId?: string | null;
@@ -240,22 +258,16 @@ export async function syncPaymentStatus(
   return parsePayment(response?.payment, "payment status");
 }
 
-/** Fetches one server-paginated page of the signed-in patient's payments. */
-export async function fetchPayments(
-  params: PaymentListParams = {},
+type PaymentQuery = Record<string, string | number | boolean | null | undefined>;
+
+async function fetchPaymentPage(
+  path: string,
+  query: PaymentQuery,
   signal?: AbortSignal,
 ): Promise<PaymentsListResponse> {
   const response = await apiClient.get<{ data?: unknown; meta?: unknown }>(
-    "/api/payments",
-    {
-      query: {
-        status: params.status,
-        sort: params.sort,
-        page: params.page,
-        limit: params.limit,
-      },
-      signal,
-    },
+    path,
+    { query, signal },
   );
 
   if (!response || !Array.isArray(response.data)) {
@@ -267,4 +279,47 @@ export async function fetchPayments(
   const meta = parsePaymentsMeta(response.meta);
 
   return { data, meta };
+}
+
+/** Fetches one server-paginated page of the signed-in patient's payments. */
+export async function fetchPayments(
+  params: PaymentListParams = {},
+  signal?: AbortSignal,
+): Promise<PaymentsListResponse> {
+  return fetchPaymentPage(
+    "/api/payments",
+    {
+      status: params.status,
+      sort: params.sort,
+      page: params.page,
+      limit: params.limit,
+    },
+    signal,
+  );
+}
+
+/**
+ * Fetches one admin-wide, server-paginated page of every payment/transaction
+ * through `GET /api/admin/transactions`.
+ */
+export async function fetchAdminTransactions(
+  params: AdminTransactionListParams = {},
+  signal?: AbortSignal,
+): Promise<PaymentsListResponse> {
+  return fetchPaymentPage(
+    "/api/admin/transactions",
+    {
+      status: params.status,
+      appointmentId: params.appointmentId,
+      patientId: params.patientId,
+      doctorId: params.doctorId,
+      bookingRef: params.bookingRef,
+      fromDate: params.fromDate,
+      toDate: params.toDate,
+      sort: params.sort,
+      page: params.page,
+      limit: params.limit,
+    },
+    signal,
+  );
 }
