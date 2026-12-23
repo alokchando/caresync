@@ -64,6 +64,7 @@ src/
     dashboard/patient/appointments/page.tsx  Patient appointments list, status filters, and cancellation
     dashboard/operator/page.tsx  Operator dashboard (role: operator)
     dashboard/operator/slots/page.tsx  Operator slot manager: create/edit/delete slots (role: operator)
+    dashboard/operator/patients/page.tsx  Operator patient queue with chart sheet, status progression, notes & prescription
     dashboard/admin/page.tsx     Admin dashboard (role: admin)
   components/
     auth/
@@ -107,6 +108,8 @@ src/
       patient-appointments.tsx      Patient booking list, filters, pagination, cancel confirmation
     operator/
       operator-slots.tsx     Operator slot list, create/edit form, delete confirmation, 409 overlap toast
+      operator-patients.tsx  Operator patient queue, filters, pagination, chart sheet launcher
+      patient-chart-sheet.tsx  Chart sheet: symptoms, history, status progression, notes & prescription form
     profile/
       profile-editor.tsx     Profile form, avatar upload/preview, validation, account summary
     contact/
@@ -289,6 +292,16 @@ The backend's default Stripe redirect URLs are plural (`<CLIENT_URL>/payments/su
 - **Backend contract:** the Express API stores optional `fee` and `mode` fields on slots (`SlotDocument`, `SlotPublic`, create/update schemas, and seed data) while remaining compatible with older slot documents lacking them. `POST /api/slots` and `PATCH /api/slots/:id` accept any subset of `date`, `startTime`, `endTime`, `fee`, and `mode`.
 - **Navigation:** the operator dashboard's **Consultation slots** highlight card links to `/dashboard/operator/slots`.
 
+## Operator patient queue (`/dashboard/operator/patients`)
+
+`src/app/dashboard/operator/patients/page.tsx` wraps `OperatorPatients` (`src/components/operator/operator-patients.tsx`) in `AuthGuard` + `RoleGuard` for the operator role. It lists the signed-in operator's appointments from `GET /api/appointments?doctorId=<operator user id>` with status filter pills (All, Pending, Confirmed, In progress, Completed, Cancelled), a sort selector (`date_time_asc`, `date_time_desc`, `newest`), refresh, and server-side pagination (`page`/`limit`, 8 per page).
+
+- **Queue cards:** each card shows the patient's avatar initials, reference, clinic, doctor, status badge, date/time, symptoms/reason preview, and whether notes and a prescription are recorded. Action hints adapt to the visit status.
+- **Patient chart sheet (`PatientChartSheet`):** selecting a card opens a right-side sheet with the patient's symptoms/reason, patient ref, booking and visit details, a four-step status progression (Pending → Confirmed → In progress → Completed), and a "Patient history" list fetched with `fetchAppointments({ patientId })` (other visits, reasoned notes, and prescriptions).
+- **Status progression & cancellation:** actions call `PATCH /api/appointments/:id/status` (`confirm booking`, `start consultation`, `complete consultation`, `cancel appointment`). Cancelling uses an inline confirmation panel (no browser `confirm()`), and completing a visit saves the current notes and prescription with the status change. 401 clears the session and redirects to `/login?next=/dashboard/operator/patients`; 404/409 conflicts refresh the queue.
+- **Digital prescription & notes:** the form validates length against the 2,000-character limit, saves clinical fields without changing status (`PATCH` with `notes`/`prescription` only), and disables editing for cancelled visits while allowing corrections on completed ones.
+- **Navigation:** the operator dashboard's **Patient queue** highlight card links to `/dashboard/operator/patients`.
+
 ## Profile (`/profile`)
 
 `src/app/profile/page.tsx` wraps `ProfileEditor` (`src/components/profile/profile-editor.tsx`) in `AuthGuard`. The editor loads the full user profile from `GET /api/auth/me` and saves changes with `PATCH /api/auth/profile` (`{ name, bio, phone, avatarUrl }`) through `src/lib/profile.ts`.
@@ -396,7 +409,7 @@ The client state machine has four states: `loading`, `authenticated`, `unauthent
 
 ### Dashboard routes and `?next=`
 
-`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
+`/dashboard/patient` is the tabbed patient workspace described above (payment history + saved specialists, with quick links to appointments, specialists, and profile). `/dashboard/operator` is the operator welcome panel (`DashboardHome`) linking to the slot manager at `/dashboard/operator/slots` and the patient queue at `/dashboard/operator/patients`; `/dashboard/admin` remains a role-specific welcome panel. Role labels: `admin` → Admin, `operator` → Operator, `user` → Patient.
 
 - `/dashboard` has no content of its own; authenticated visitors are redirected to their role dashboard, and signed-out visitors are sent to `/login?next=/dashboard`.
 - `sanitizeNextPath()` only accepts same-origin relative paths starting with a single `/` (no `//`, backslashes, whitespace/control characters, or `/login`, `/register`, `/auth/*`, `/api/*`), and returns `pathname + search + hash`.

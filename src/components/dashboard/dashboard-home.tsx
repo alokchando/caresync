@@ -97,9 +97,10 @@ const ROLE_CONTENT: Record<UserRole, DashboardRoleContent> = {
       },
       {
         icon: ClipboardCheckIcon,
-        title: "Daily operations",
+        title: "Patient queue",
         description:
-          "Track the day's appointments, follow up on no-shows, and keep the front desk in sync.",
+          "Open patient charts, review symptoms and history, progress consultation status, and issue digital prescriptions.",
+        href: "/dashboard/operator/patients",
       },
     ],
   },

@@ -67,9 +67,22 @@ export type AppointmentsListResponse = {
 
 export type AppointmentListParams = {
   status?: AppointmentStatus;
+  doctorId?: string;
+  patientId?: string;
+  slotId?: string;
+  date?: string;
+  fromDate?: string;
+  toDate?: string;
   sort?: AppointmentSort;
   page?: number;
   limit?: number;
+};
+
+export type UpdateAppointmentInput = {
+  /** Omit to save notes/prescription without changing status. */
+  status?: AppointmentStatus;
+  notes?: string;
+  prescription?: string;
 };
 
 export type CreateAppointmentInput = {
@@ -179,7 +192,7 @@ function parseAppointmentsMeta(value: unknown): AppointmentsListMeta {
   };
 }
 
-/** Fetches one server-paginated page of the signed-in patient's appointments. */
+/** Fetches one server-paginated page of role-scoped appointments. */
 export async function fetchAppointments(
   params: AppointmentListParams = {},
   signal?: AbortSignal,
@@ -189,6 +202,12 @@ export async function fetchAppointments(
     {
       query: {
         status: params.status,
+        doctorId: params.doctorId,
+        patientId: params.patientId,
+        slotId: params.slotId,
+        date: params.date,
+        fromDate: params.fromDate,
+        toDate: params.toDate,
         sort: params.sort,
         page: params.page,
         limit: params.limit,
@@ -209,11 +228,13 @@ export async function fetchAppointments(
 }
 
 /**
- * Cancels a pending appointment for the signed-in patient. The backend
- * releases the appointment's slot so it can be booked again.
+ * Updates an appointment's status and/or clinical fields
+ * (`PATCH /api/appointments/:id/status`). Omit `status` to save notes and
+ * prescription without transitioning; attends doctor or admin only.
  */
-export async function cancelAppointment(
+export async function updateAppointmentStatus(
   id: string,
+  input: UpdateAppointmentInput,
   signal?: AbortSignal,
 ): Promise<PublicAppointment> {
   const trimmed = id.trim();
@@ -221,13 +242,38 @@ export async function cancelAppointment(
     throw new Error("Invalid appointment id");
   }
 
+  const body: { status?: AppointmentStatus; notes?: string; prescription?: string } =
+    {};
+  if (input.status !== undefined) body.status = input.status;
+  if (input.notes !== undefined) body.notes = input.notes.trim();
+  if (input.prescription !== undefined) body.prescription = input.prescription.trim();
+
+  if (
+    body.status === undefined &&
+    body.notes === undefined &&
+    body.prescription === undefined
+  ) {
+    throw new Error("Nothing to update");
+  }
+
   const response = await apiClient.patch<{ appointment?: unknown }>(
     `/api/appointments/${encodeURIComponent(trimmed)}/status`,
-    { status: "cancelled" },
+    body,
     { signal },
   );
 
   return parseAppointment(response?.appointment, "appointment");
+}
+
+/**
+ * Cancels a pending appointment for the signed-in patient. The backend
+ * releases the appointment's slot so it can be booked again.
+ */
+export async function cancelAppointment(
+  id: string,
+  signal?: AbortSignal,
+): Promise<PublicAppointment> {
+  return updateAppointmentStatus(id, { status: "cancelled" }, signal);
 }
 
 export async function createAppointment(
